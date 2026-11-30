@@ -1,0 +1,447 @@
+# 07. Ingress: 도메인 하나로 여러 서비스 노출하기
+
+> 05에서 LoadBalancer로 외부에 노출해 봤다. 그런데 서비스가 10개라면 **LB도 10개**가 필요하다. 클라우드에서는 LB마다 돈이 든다.
+> Ingress는 **입구 하나(L7 HTTP 프록시)** 를 두고, **도메인과 경로를 보고** 알맞은 Service로 나눠 보낸다.
+
+---
+
+## 0. 개념
+
+### 구조
+```
+                        ┌──────────────── 클러스터 ────────────────┐
+브라우저                 │                                           │
+blue.podinfo.local  ──▶ │  Ingress Controller ──▶ Service podinfo ──▶ 파드들 (blue)
+green.podinfo.local ──▶ │   (nginx 파드)    └──▶ Service podinfo-green ──▶ 파드들 (green)
+                        │       ▲                                   │
+                        │       │ 규칙을 읽음                         │
+                        │   Ingress 리소스 (YAML)                    │
+                        └───────────────────────────────────────────┘
+```
+
+| 구성 요소 | 정체 |
+|---|---|
+| **Ingress 리소스** | "이 도메인/경로는 이 Service로" 라는 **규칙 문서**. 이것만으로는 아무 일도 안 일어난다 |
+| **Ingress Controller** | 규칙을 읽어서 **실제로 프록시를 하는 프로그램** (nginx, Traefik, HAProxy 등). 그냥 파드다 |
+| **IngressClass** | 클러스터에 컨트롤러가 여러 개일 때 "이 Ingress는 어느 컨트롤러 담당인지" 지정 |
+
+### L4 (Service) vs L7 (Ingress)
+| | Service (LoadBalancer) | Ingress |
+|---|---|---|
+| 보는 정보 | IP, 포트 | **HTTP 도메인(Host), 경로(path), 헤더** |
+| 할 수 있는 일 | 포트로 나눠 보내기 | 도메인/경로별 라우팅, TLS 종료, 리다이렉트, 카나리 |
+| 프로토콜 | TCP/UDP 무엇이든 | HTTP/HTTPS |
+
+### ⚠️ 알아둘 것: Ingress의 현재와 미래
+- 가장 많이 쓰이던 컨트롤러 **ingress-nginx는 2026년 3월에 은퇴(유지보수 종료)** 했다고 Kubernetes 커뮤니티가 발표했다.
+- 후속 표준은 **Gateway API**(`Gateway`, `HTTPRoute` 리소스)다. Ingress보다 표현력이 좋고 역할 분리가 명확하다.
+- 그래도 **Ingress 개념은 Gateway API의 기초**이고 아직 많은 곳에서 쓰이니 먼저 익혀두자. 이 실습은 minikube의 `ingress` 애드온을 쓴다.
+
+---
+
+## Step 1. 준비
+
+### Ingress 애드온 켜기
+```powershell
+minikube addons enable ingress
+kubectl get pods -A | Select-String ingress
+kubectl get ingressclass
+```
+✅ 컨트롤러 파드가 `Running`이고, IngressClass가 하나 보인다.
+```
+NAME              CONTROLLER             PARAMETERS   AGE
+nginx (default)   k8s.io/ingress-nginx   <none>       1m
+```
+🔍 컨트롤러는 `ingress-nginx` 네임스페이스에 있다. 그 Service 타입도 확인해 보자.
+```powershell
+kubectl get svc -n ingress-nginx
+```
+minikube 애드온은 컨트롤러를 **NodePort** 타입으로 띄운다. 클라우드에서는 보통 LoadBalancer 타입으로 띄우고, 외부 LB → 컨트롤러 → 각 Service 순서로 트래픽이 흐른다.
+> ⚠️ minikube 버전에 따라 컨트롤러 종류와 IngressClass 이름이 다를 수 있다. **여기 나온 NAME을 아래 YAML의 `ingressClassName`에 그대로 쓴다.** 이 가이드는 `nginx`를 기준으로 쓴다.
+
+### 폴더 구조
+```
+07-ingress/
+├── guideline.md
+├── deployment.yaml          ← 02 복사 (blue)
+├── service.yaml             ← 02 복사
+├── deployment-green.yaml    ← Step 2
+├── service-green.yaml       ← Step 2
+├── ingress.yaml             ← Step 3
+├── ingress-path.yaml        ← Step 5 (보너스)
+├── service-canary.yaml      ← Step 6 (보너스)
+└── ingress-canary.yaml      ← Step 6 (보너스)
+```
+
+### 파일 복사
+```powershell
+cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
+kubectl delete -f 06-scheduling\ --ignore-not-found
+cd 07-ingress
+Copy-Item ..\02-probes\deployment.yaml .
+Copy-Item ..\02-probes\service.yaml .
+Copy-Item deployment.yaml deployment-green.yaml
+Copy-Item service.yaml service-green.yaml
+```
+> ⚠️ 02에서 넣은 `command: ["sh", "-c", ... sleep 30 ...]` 줄이 남아 있다면 지운다.
+
+---
+
+## Step 2. 앱 두 개 준비 (blue, green)
+
+### `deployment.yaml` (blue): env만 수정
+```yaml
+          env:
+            - name: PODINFO_UI_MESSAGE
+              value: "I am BLUE"
+            - name: PODINFO_UI_COLOR
+              value: "#1565c0"
+```
+
+### `deployment-green.yaml`: 이름, 라벨, env 수정
+`podinfo` → `podinfo-green`으로 바꿔야 할 곳이 **4군데**다. 하나라도 빠지면 blue와 섞인다.
+```yaml
+metadata:
+  name: podinfo-green              # ① Deployment 이름
+  namespace: lab
+  labels:
+    app: podinfo-green             # ② 
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: podinfo-green           # ③ selector
+  template:
+    metadata:
+      labels:
+        app: podinfo-green         # ④ 파드 라벨
+    spec:
+      containers:
+        - name: podinfo
+          # ...
+          env:
+            - name: PODINFO_UI_MESSAGE
+              value: "I am GREEN"
+            - name: PODINFO_UI_COLOR
+              value: "#2e7d32"
+```
+
+### `service-green.yaml`: 이름과 selector 수정
+```yaml
+metadata:
+  name: podinfo-green
+  namespace: lab
+spec:
+  type: ClusterIP
+  selector:
+    app: podinfo-green
+```
+
+```powershell
+kubectl apply -f .
+kubectl get deploy,svc -n lab
+kubectl get endpointslices -n lab        # podinfo와 podinfo-green의 파드 IP가 서로 달라야 한다
+```
+❓ 만약 `service-green.yaml`의 selector를 `app: podinfo`로 둔 채로 apply했다면 어떤 일이 생길까?
+
+---
+
+## Step 3. Ingress 만들기: 도메인(Host)별 라우팅
+
+📄 `ingress.yaml`
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: podinfo
+  namespace: lab
+spec:
+  ingressClassName: nginx                # Step 1에서 확인한 이름
+  rules:
+    - host: blue.podinfo.local           # 이 도메인으로 오면
+      http:
+        paths:
+          - path: /
+            pathType: Prefix             # / 로 시작하는 모든 경로
+            backend:
+              service:
+                name: podinfo            # 이 Service로
+                port:
+                  name: http
+    - host: green.podinfo.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: podinfo-green
+                port:
+                  name: http
+```
+
+```powershell
+kubectl apply -f ingress.yaml
+kubectl get ingress -n lab -w
+```
+✅ 30초~1분 정도 지나면 ADDRESS에 노드 IP(`192.168.49.2`)가 채워진다. 컨트롤러가 규칙을 처리했다는 뜻이다. `Ctrl+C`로 빠져나온다.
+```powershell
+kubectl describe ingress podinfo -n lab
+```
+✅ `describe`의 Rules에 Host, Path, Backend(파드 IP들)가 보인다.
+
+---
+
+## Step 4. 접속하기
+
+### 4-1. 터널 열기
+05에서처럼 Windows에서는 노드 IP로 바로 못 들어간다. **새 터미널**에서:
+```powershell
+minikube tunnel
+```
+켜둔 채로 진행한다. 터널 터미널에 `Starting tunnel for service podinfo.`처럼 **Ingress 이름**이 찍힌다. minikube tunnel은 LoadBalancer Service뿐 아니라 **Ingress도 127.0.0.1의 80, 443 포트로** 연결해 준다. (환경에 따라 관리자 권한을 물어볼 수 있다.)
+
+### 4-2. curl로 Host 헤더를 바꿔서 요청
+```powershell
+curl.exe -s -H "Host: blue.podinfo.local" http://127.0.0.1/
+curl.exe -s -H "Host: green.podinfo.local" http://127.0.0.1/
+curl.exe -s -H "Host: unknown.local" http://127.0.0.1/
+```
+✅ 결과
+- blue → `"message": "I am BLUE"`
+- green → `"message": "I am GREEN"`
+- unknown → **404 Not Found** (nginx 기본 응답. 규칙에 없는 도메인)
+
+🔍 **같은 IP, 같은 포트(127.0.0.1:80)인데** 응답이 다르다. Ingress는 HTTP 요청의 `Host` 헤더를 보고 나눈다. 이게 L7이다.
+
+### 4-3. 브라우저로 접속 (hosts 파일)
+브라우저는 Host 헤더를 직접 못 바꾸니, 도메인이 127.0.0.1을 가리키도록 hosts 파일에 등록한다.
+
+1. **메모장을 관리자 권한으로** 실행
+2. `C:\Windows\System32\drivers\etc\hosts` 열기
+3. 맨 아래에 추가
+   ```
+   127.0.0.1 blue.podinfo.local
+   127.0.0.1 green.podinfo.local
+   127.0.0.1 podinfo.local
+   ```
+4. 저장
+
+http://blue.podinfo.local 과 http://green.podinfo.local 에 접속하면 파란 화면과 초록 화면이 각각 보인다.
+
+> ⚠️ 실습이 끝나면 hosts 파일에서 이 줄들을 지우자.
+
+### 4-4. 컨트롤러 내부 들여다보기
+Ingress Controller는 결국 nginx다. Ingress 리소스를 읽어서 **nginx 설정 파일을 자동으로 만든다.**
+```powershell
+kubectl get deploy -A | Select-String ingress          # 컨트롤러 Deployment 이름과 네임스페이스 확인
+kubectl exec -n ingress-nginx deploy/ingress-nginx-controller -- cat /etc/nginx/nginx.conf | Select-String "server_name"
+```
+✅ `server_name blue.podinfo.local`, `server_name green.podinfo.local` 같은 줄이 보인다. 내가 쓴 YAML이 nginx 설정이 된 것이다.
+
+로그도 보자. 요청할 때마다 한 줄씩 찍힌다.
+```powershell
+kubectl logs -n ingress-nginx deploy/ingress-nginx-controller -f
+```
+
+---
+
+## Step 5. (보너스) 경로(Path)별 라우팅 + rewrite
+
+`podinfo.local/blue` → blue, `podinfo.local/green` → green으로 보내고 싶다.
+
+그런데 그냥 보내면 podinfo는 `/blue`라는 경로를 모르니 **404**를 낸다. 그래서 앞부분을 떼고 보내는 **rewrite**가 필요하다.
+```
+요청:    podinfo.local/green/version
+              ↓ rewrite (/green 떼기)
+podinfo:  /version
+```
+
+📄 `ingress-path.yaml`
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: podinfo-path
+  namespace: lab
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /$2      # 정규식 두 번째 그룹만 남기기
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: podinfo.local
+      http:
+        paths:
+          - path: /blue(/|$)(.*)
+            pathType: ImplementationSpecific             # 정규식을 쓰려면 이 타입
+            backend:
+              service:
+                name: podinfo
+                port:
+                  name: http
+          - path: /green(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: podinfo-green
+                port:
+                  name: http
+```
+```powershell
+kubectl apply -f ingress-path.yaml
+curl.exe -s -H "Host: podinfo.local" http://127.0.0.1/blue/
+curl.exe -s -H "Host: podinfo.local" http://127.0.0.1/green/version
+```
+🔍 `annotations`의 `nginx.ingress.kubernetes.io/...`는 **nginx 컨트롤러 전용 기능**이다. 다른 컨트롤러로 바꾸면 동작하지 않는다. Ingress 표준이 부족해서 컨트롤러마다 어노테이션으로 기능을 확장했고, 이게 Gateway API가 나온 이유 중 하나다.
+
+> ⚠️ 브라우저로 `/blue`에 접속하면 화면이 깨질 수 있다. podinfo UI가 CSS, JS 파일을 `/` 기준 경로로 요청하기 때문이다. 경로 기반 라우팅의 흔한 함정이다.
+
+---
+
+## Step 6. (보너스) 카나리 배포: 트래픽 일부만 새 버전으로
+
+"blue.podinfo.local로 오는 요청의 **20%만** green으로 보내기"
+
+### ⚠️ 함정: 카나리 전용 Service가 필요하다
+`podinfo-green` Service는 이미 `ingress.yaml`에서 green.podinfo.local의 **메인 백엔드**로 쓰이고 있다. ingress-nginx는 다른 Ingress의 메인 백엔드로 쓰이는 Service를 카나리 백엔드로 지정하면 **카나리 설정을 무시한다.** 에러도 나지 않고 100% blue로만 간다. (실제로 해보면 40번 중 40번 BLUE가 나온다.)
+
+그래서 같은 green 파드를 가리키는 **카나리 전용 Service**를 하나 더 만든다.
+
+📄 `service-canary.yaml`
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: podinfo-canary
+  namespace: lab
+spec:
+  type: ClusterIP
+  selector:
+    app: podinfo-green          # green 파드를 그대로 가리킨다
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+```
+
+📄 `ingress-canary.yaml`
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: podinfo-canary
+  namespace: lab
+  annotations:
+    nginx.ingress.kubernetes.io/canary: "true"
+    nginx.ingress.kubernetes.io/canary-weight: "20"       # 20%
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: blue.podinfo.local                            # 기존 Ingress와 같은 host
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: podinfo-canary          # 카나리 전용 Service
+                port:
+                  name: http
+```
+```powershell
+kubectl apply -f service-canary.yaml -f ingress-canary.yaml
+1..100 | ForEach-Object { (curl.exe -s -H "Host: blue.podinfo.local" http://127.0.0.1/ | ConvertFrom-Json).message } | Group-Object | Select-Object Name, Count
+```
+✅ 대략 BLUE 80개, GREEN 20개 정도. 무작위라서 조금씩 다르다. `canary-weight`를 50, 100으로 바꿔서 비교해 보자.
+
+❓ 해볼 만한 실험: `ingress-canary.yaml`의 backend를 `podinfo-green`으로 바꿔서 apply하고 다시 100번 요청해 보자. 위 함정을 직접 확인할 수 있다.
+
+```powershell
+kubectl delete -f ingress-canary.yaml -f service-canary.yaml
+```
+
+---
+
+## Step 7. (보너스) HTTPS (TLS)
+
+### 자체 서명 인증서 만들기
+Git for Windows에 들어 있는 openssl을 쓴다.
+```powershell
+& "C:\Program Files\Git\usr\bin\openssl.exe" req -x509 -nodes -days 30 -newkey rsa:2048 `
+  -keyout tls.key -out tls.crt -subj "/CN=blue.podinfo.local" `
+  -addext "subjectAltName=DNS:blue.podinfo.local"
+
+kubectl create secret tls podinfo-tls --cert=tls.crt --key=tls.key -n lab
+```
+> ⚠️ `tls.key`는 개인 키다. 실습용이라도 **Git에 커밋하지 말자.** 확인 후 바로 지우는 걸 추천한다.
+
+### ingress.yaml에 TLS 추가
+`spec:` 아래, `rules:`와 같은 들여쓰기로 추가:
+```yaml
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - blue.podinfo.local
+      secretName: podinfo-tls
+  rules:
+```
+```powershell
+kubectl apply -f ingress.yaml
+curl.exe -sk https://blue.podinfo.local/      # -k: 자체 서명 인증서라 검증 생략
+curl.exe -s -o NUL -w "%{http_code} -> %{redirect_url}`n" http://blue.podinfo.local/
+```
+> 💡 hosts 파일을 수정하지 않았다면 `--resolve`로 도메인을 127.0.0.1에 연결해서 요청할 수 있다.
+> ```powershell
+> curl.exe -sk --resolve blue.podinfo.local:443:127.0.0.1 https://blue.podinfo.local/
+> curl.exe -s -o NUL -w "%{http_code} -> %{redirect_url}`n" --resolve blue.podinfo.local:80:127.0.0.1 http://blue.podinfo.local/
+> ```
+✅ HTTPS로 응답한다. HTTP로 요청하면 **308 리다이렉트**로 HTTPS로 보낸다. (nginx 컨트롤러는 TLS가 설정되면 기본으로 리다이렉트한다.)
+
+🔍 **TLS 종료(termination)**: 암호화는 Ingress Controller에서 풀리고, 컨트롤러에서 파드까지는 평문 HTTP다. 그래서 앱은 인증서를 신경 쓸 필요가 없다.
+
+정리:
+```powershell
+Remove-Item tls.key, tls.crt
+kubectl delete secret podinfo-tls -n lab
+```
+
+---
+
+## 🧯 자주 만나는 상황
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| `kubectl get ingress`의 ADDRESS가 비어 있음 | 컨트롤러가 아직 처리 전이거나, `ingressClassName`이 틀림 |
+| 404 Not Found (nginx 화면) | Host나 path가 규칙과 안 맞음. `curl.exe -H "Host: ..."` 확인 |
+| 503 Service Temporarily Unavailable | Service에 Ready인 파드가 없음. `kubectl get endpointslices` |
+| 502 Bad Gateway | Service의 `targetPort`가 틀렸거나 앱이 응답 못 함 |
+| 127.0.0.1 접속 자체가 안 됨 | `minikube tunnel`이 켜져 있는지 확인 |
+| blue와 green이 섞여서 나옴 | green의 Deployment/Service 라벨과 selector 확인 |
+| 카나리 비율이 0%로 동작 | 카나리 백엔드 Service가 다른 Ingress의 메인 백엔드로도 쓰이고 있음 → 전용 Service 사용 |
+
+---
+
+## 🧹 정리
+```powershell
+kubectl delete -f . --ignore-not-found
+```
+- `minikube tunnel` 터미널 종료
+- hosts 파일에 추가한 줄 삭제
+
+---
+
+## ✅ 체크리스트
+- [ ] ingress 애드온 켜고 컨트롤러 파드와 IngressClass 확인
+- [ ] blue, green 앱 두 개 배포 (라벨 4군데 주의)
+- [ ] 도메인별 Ingress 작성, `describe ingress` 확인
+- [ ] `minikube tunnel` + `curl.exe -H "Host: ..."`로 도메인별 응답 확인
+- [ ] 규칙에 없는 도메인은 404인 것 확인
+- [ ] hosts 파일 등록 후 브라우저로 접속
+- [ ] 컨트롤러의 nginx.conf에서 내 규칙 찾기
+- [ ] (보너스) 경로별 라우팅 + rewrite
+- [ ] (보너스) 카나리 20% 배포
+- [ ] (보너스) TLS 적용, HTTP → HTTPS 리다이렉트 확인
+
+## 다음 단계
+➡️ [08-kustomize](../08-kustomize/guideline.md): 폴더마다 복사한 중복 YAML을 base/overlay로 정리하기

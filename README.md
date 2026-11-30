@@ -13,7 +13,7 @@
 |---|---|---|---|
 | 0 | 사전 준비 | - | 🟡 진행 중 |
 | 1 | 상태 없는 앱 (podinfo) | [00_podinfo](00_podinfo/README.md) 01~05, 07, 09 | 🟡 진행 중 |
-| 2 | 멀티 노드 실습 ⭐ | [00_podinfo/06-scheduling](00_podinfo/README.md) | ⬜ 시작 전 |
+| 2 | 멀티 노드 실습 ⭐ | [00_podinfo/06-scheduling](00_podinfo/06-scheduling/guideline.md) | ⬜ 시작 전 |
 | 3 | 여러 계층 앱 + Ingress | `01_multi-tier` (예정) | ⬜ 시작 전 |
 | 4 | 상태 있는 앱 (PostgreSQL) | `02_postgres` (예정) | ⬜ 시작 전 |
 | 5 | 운영 도구 (모니터링 + GitOps) | `03_observability`, `04_gitops` (예정) | ⬜ 시작 전 |
@@ -29,8 +29,8 @@
 - [x] 노드 상태 확인: `kubectl get nodes -o wide`
 - [x] 실습용 네임스페이스 생성: `kubectl apply -f 00_podinfo/namespace.yaml`
 - [x] `kubectl diff`용 diff 설정 (Windows): `$env:PATH += ";C:\Program Files\Git\usr\bin"`
-- [ ] metrics-server 활성화 (HPA, `kubectl top`에 필요): `minikube addons enable metrics-server`
-- [ ] ingress 활성화: `minikube addons enable ingress`
+- [x] metrics-server 활성화 (HPA, `kubectl top`에 필요): `minikube addons enable metrics-server`
+- [x] ingress 활성화: `minikube addons enable ingress`
 - [ ] 멀티 노드용 스토리지 활성화
   - `minikube addons enable volumesnapshots`
   - `minikube addons enable csi-hostpath-driver`
@@ -62,27 +62,36 @@
 - [ ] liveness 실패로 재시작이 반복되는 것 확인
 - [ ] startupProbe로 느리게 시작하는 앱 처리
 
-### 03-resources-hpa: 리소스 & 오토스케일링
+### [03-resources-hpa](00_podinfo/03-resources-hpa/guideline.md): 리소스 & 오토스케일링
 - [ ] requests/limits 설정, 메모리 초과(OOMKilled) 확인
+- [ ] CPU limit 초과 시 throttling 확인, QoS 클래스 확인
+- [ ] requests가 너무 크면 `Pending` 되는 것 확인
 - [ ] HPA 설정 후 부하를 줘서 오토스케일링 확인
 
-### 04-config-secret: 설정 주입
-- [ ] ConfigMap, Secret으로 설정 주입
+### [04-config-secret](00_podinfo/04-config-secret/guideline.md): 설정 주입
+- [ ] ConfigMap, Secret으로 설정 주입 (환경 변수, 파일 마운트)
+- [ ] base64는 암호화가 아님을 확인
 - [ ] 설정 변경 후 `kubectl rollout restart`
 
-### 05-service-types: 외부 노출
+### [05-service-types](00_podinfo/05-service-types/guideline.md): 외부 노출
 - [ ] Service 타입 비교: ClusterIP, NodePort (`minikube service <name> -n lab`)
 - [ ] LoadBalancer + `minikube tunnel`
+- [ ] Headless Service DNS 확인
 
-### 07-ingress / 08-kustomize / 09-helm
-- [ ] Ingress로 podinfo 외부 노출
-- [ ] Kustomize로 폴더 간 중복 YAML 정리
-- [ ] 같은 앱을 Helm 차트로 배포하고 YAML 방식과 비교
+### [06-scheduling](00_podinfo/06-scheduling/guideline.md): 멀티 노드 스케줄링 ⭐
+- [ ] 2단계 체크리스트 참고
 
-```bash
-helm repo add podinfo https://stefanprodan.github.io/podinfo
-helm install podinfo podinfo/podinfo -n lab
-```
+### [07-ingress](00_podinfo/07-ingress/guideline.md): Ingress
+- [ ] Ingress로 podinfo를 도메인별로 외부 노출
+- [ ] (보너스) 경로 rewrite, 카나리, TLS
+
+### [08-kustomize](00_podinfo/08-kustomize/guideline.md): Kustomize
+- [ ] base/overlay로 dev, prod 환경 분리
+- [ ] configMapGenerator로 설정 변경 시 자동 재배포
+
+### [09-helm](00_podinfo/09-helm/guideline.md): Helm
+- [ ] 남이 만든 podinfo 차트 설치, upgrade, rollback
+- [ ] 내 차트(mypodinfo) 만들어서 YAML, Kustomize 방식과 비교
 
 ---
 
@@ -90,7 +99,7 @@ helm install podinfo podinfo/podinfo -n lab
 
 **학습 키워드**: Scheduling · Affinity · Taint/Toleration · Drain · PDB
 
-**실습 폴더**: `00_podinfo/06-scheduling` (예정)
+**실습 폴더**: [00_podinfo/06-scheduling](00_podinfo/06-scheduling/guideline.md)
 
 - [x] 파드가 어느 노드에 떴는지 확인: `kubectl get pods -o wide -n lab`
 - [ ] `podAntiAffinity`로 같은 앱 파드를 서로 다른 노드에 배치
@@ -103,6 +112,7 @@ helm install podinfo podinfo/podinfo -n lab
 - [ ] 다른 노드로 파드가 재스케줄되는 과정 관찰
 - [ ] 원복: `kubectl uncordon minikube-m02`
 - [ ] PodDisruptionBudget(PDB) 설정 후 drain 동작 차이 확인
+- [ ] (보너스) 노드 끄기 → NotReady → 약 5분 뒤 재배치 관찰
 
 ---
 

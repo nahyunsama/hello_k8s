@@ -355,4 +355,4 @@ kubectl delete -f .        # lab 네임스페이스는 유지
 - [ ] `git diff --no-index ..\01-basic-deploy\deployment.yaml deployment.yaml`로 01과 달라진 점 확인
 
 ## 다음 단계
-➡️ 03-resources-hpa: requests/limits, OOMKilled, HPA 오토스케일링
+➡️ [03-resources-hpa](../03-resources-hpa/guideline.md): requests/limits, OOMKilled, HPA 오토스케일링
