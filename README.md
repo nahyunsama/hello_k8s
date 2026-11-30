@@ -14,9 +14,9 @@
 | 0 | 사전 준비 | - | 🟡 진행 중 |
 | 1 | 상태 없는 앱 (podinfo) | [00_podinfo](00_podinfo/README.md) 01~05, 07, 09 | 🟡 진행 중 |
 | 2 | 멀티 노드 실습 ⭐ | [00_podinfo/06-scheduling](00_podinfo/06-scheduling/guideline.md) | ⬜ 시작 전 |
-| 3 | 여러 계층 앱 + Ingress | `01_multi-tier` (예정) | ⬜ 시작 전 |
-| 4 | 상태 있는 앱 (PostgreSQL) | `02_postgres` (예정) | ⬜ 시작 전 |
-| 5 | 운영 도구 (모니터링 + GitOps) | `03_observability`, `04_gitops` (예정) | ⬜ 시작 전 |
+| 3 | 여러 계층 앱 + Ingress | [01_multi-tier](01_multi-tier/README.md) | ⬜ 시작 전 |
+| 4 | 상태 있는 앱 (PostgreSQL) | [02_postgres](02_postgres/README.md) | ⬜ 시작 전 |
+| 5 | 운영 도구 (모니터링 + GitOps) | [03_observability](03_observability/README.md), [04_gitops](04_gitops/README.md) | ⬜ 시작 전 |
 
 상태 표시: ⬜ 시작 전 · 🟡 진행 중 · ✅ 완료
 
@@ -31,7 +31,7 @@
 - [x] `kubectl diff`용 diff 설정 (Windows): `$env:PATH += ";C:\Program Files\Git\usr\bin"`
 - [x] metrics-server 활성화 (HPA, `kubectl top`에 필요): `minikube addons enable metrics-server`
 - [x] ingress 활성화: `minikube addons enable ingress`
-- [ ] 멀티 노드용 스토리지 활성화
+- [x] 멀티 노드용 스토리지 활성화
   - `minikube addons enable volumesnapshots`
   - `minikube addons enable csi-hostpath-driver`
 
@@ -122,14 +122,29 @@
 
 **학습 키워드**: Ingress · ConfigMap · Secret · 서비스 디스커버리(DNS)
 
-**실습 폴더**: `01_multi-tier` (예정)
+**실습 폴더**: [01_multi-tier](01_multi-tier/README.md) (네임스페이스 `shop`, 단계가 누적됨)
 
-- [ ] Frontend, Backend, Redis를 각각 Deployment와 Service로 배포
-- [ ] Service DNS로 통신 확인 (`redis.lab.svc.cluster.local`)
-- [ ] ConfigMap으로 환경 설정 주입
-- [ ] Secret으로 비밀번호 주입 (env와 volume mount 두 방식 모두)
+### [01-redis](01_multi-tier/01-redis/guideline.md)
+- [ ] Redis 배포: Secret(비밀번호)을 실행 인자로, ConfigMap(redis.conf)을 파일로
+- [ ] Service DNS로 접속 (`redis.shop.svc.cluster.local`)
+- [ ] 파드를 지우면 데이터가 사라지는 것 확인
+
+### [02-backend](01_multi-tier/02-backend/guideline.md)
+- [ ] backend(podinfo)가 Redis를 캐시로 사용 (env 안에서 `$(VAR)` 참조)
+- [ ] 로그에 비밀번호가 찍히는 보안 문제 확인
+- [ ] Secret을 바꿔도 다른 앱은 자동 반영 안 되는 것 확인
+
+### [03-frontend](01_multi-tier/03-frontend/guideline.md)
+- [ ] frontend → backend 호출 체인, debug 로그로 요청 추적
+- [ ] backend가 죽어도 frontend는 Ready인 것 확인
+
+### [04-ingress](01_multi-tier/04-ingress/guideline.md)
 - [ ] Ingress로 경로별 라우팅 (`/` → frontend, `/api` → backend)
-- [ ] `minikube tunnel` 또는 `minikube ip`로 외부 접속 테스트
+- [ ] `minikube tunnel`로 외부 접속, 브라우저 화면에 backend 메시지가 섞이는 이유 이해
+
+### [05-networkpolicy](01_multi-tier/05-networkpolicy/guideline.md)
+- [ ] Redis는 backend만 접근 가능하게
+- [ ] Default Deny 후 필요한 경로만 허용
 
 ---
 
@@ -137,19 +152,24 @@
 
 **학습 키워드**: StatefulSet · PVC · StorageClass · Headless Service · Operator/CRD
 
-**실습 폴더**: `02_postgres` (예정)
+**실습 폴더**: [02_postgres](02_postgres/README.md) (네임스페이스 `db`)
 
+### [01-storage](02_postgres/01-storage/guideline.md)
 - [ ] StorageClass 확인: `kubectl get sc` (`csi-hostpath-sc` 사용)
+- [ ] PVC → PV 자동 생성, 파드를 지워도 데이터 유지
+- [ ] PV가 노드에 묶여서 다른 노드로 못 가는 것 확인
+- [ ] WaitForFirstConsumer StorageClass 만들기
+
+### [02-statefulset](02_postgres/02-statefulset/guideline.md)
 - [ ] StatefulSet으로 PostgreSQL 직접 배포 (volumeClaimTemplates)
 - [ ] 파드를 삭제해도 데이터가 남는지 확인
 - [ ] Headless Service로 파드별 고정 DNS 확인 (`postgres-0.postgres`)
-- [ ] **CloudNativePG** 오퍼레이터로 PostgreSQL 클러스터(Primary 1, Replica 2) 구성
-- [ ] Primary 파드 삭제 후 자동 failover 관찰
+- [ ] replica를 늘려도 복제는 안 되는 것 확인
 
-```bash
-helm repo add cnpg https://cloudnative-pg.github.io/charts
-helm install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace
-```
+### [03-cloudnativepg](02_postgres/03-cloudnativepg/guideline.md)
+- [ ] **CloudNativePG** 오퍼레이터로 PostgreSQL 클러스터(Primary 1, Replica 2) 구성
+- [ ] Primary에 쓰고 Replica에서 읽기
+- [ ] Primary 파드 삭제 후 자동 failover 관찰
 
 > ⚠️ Bitnami 차트는 2025년부터 무료 이미지 정책이 바뀌었다. 학습용으로는 CloudNativePG를 추천.
 
@@ -158,27 +178,24 @@ helm install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace
 ## 5️⃣ 5단계: 운영 도구 (Observability + GitOps)
 
 ### 📊 모니터링: kube-prometheus-stack
-**실습 폴더**: `03_observability` (예정)
+**실습 폴더**: [03_observability](03_observability/README.md)
 
-- [ ] Helm으로 Prometheus, Grafana, Alertmanager 설치
-- [ ] Grafana 대시보드에서 노드와 파드 리소스 확인
-- [ ] podinfo 메트릭을 ServiceMonitor로 수집
-- [ ] 간단한 알림 규칙(PrometheusRule) 작성
-
-```bash
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm install monitoring prometheus-community/kube-prometheus-stack -n monitoring --create-namespace
-```
+- [ ] [01-install](03_observability/01-install/guideline.md): Helm으로 Prometheus, Grafana, Alertmanager 설치
+- [ ] [01-install](03_observability/01-install/guideline.md): Grafana 대시보드에서 노드와 파드 리소스 확인
+- [ ] [02-servicemonitor](03_observability/02-servicemonitor/guideline.md): podinfo 메트릭을 ServiceMonitor로 수집 (`release` 라벨 함정)
+- [ ] [02-servicemonitor](03_observability/02-servicemonitor/guideline.md): PromQL(rate, 에러율, p95), 내 대시보드
+- [ ] [03-alerts](03_observability/03-alerts/guideline.md): 알림 규칙(PrometheusRule) 작성, 장애를 일으켜서 알림 받기
 
 > ⚠️ 리소스를 많이 쓰므로 다른 실습 앱을 정리한 뒤에 설치하는 것을 권장.
 
 ### 🔄 GitOps: Argo CD
-**실습 폴더**: `04_gitops` (예정)
+**실습 폴더**: [04_gitops](04_gitops/README.md)
 
-- [ ] Argo CD 설치 및 UI 접속
-- [ ] 이 실습 Git 저장소(`hello_k8s`)를 Application으로 등록
-- [ ] Git에 push하면 클러스터에 자동 반영되는지 확인
-- [ ] 수동 변경(drift) 감지와 self-heal 확인
+- [ ] [01-install](04_gitops/01-install/guideline.md): Argo CD 설치 및 UI 접속
+- [ ] [02-first-app](04_gitops/02-first-app/guideline.md): 이 실습 Git 저장소(`hello_k8s`)를 Application으로 등록
+- [ ] [03-auto-sync](04_gitops/03-auto-sync/guideline.md): Git에 push하면 클러스터에 자동 반영되는지 확인
+- [ ] [03-auto-sync](04_gitops/03-auto-sync/guideline.md): 수동 변경(drift) 감지와 self-heal, prune, `git revert` 롤백
+- [ ] [04-kustomize-helm](04_gitops/04-kustomize-helm/guideline.md): Kustomize overlay, Helm 차트, App of Apps
 
 ---
 
