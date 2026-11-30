@@ -307,6 +307,7 @@ Service가 4개인데 **엔드포인트(파드 IP)는 전부 같다.** Service�
 | `EXTERNAL-IP`가 계속 `<pending>` | `minikube tunnel` 실행 중인지 확인 |
 | Windows에서 `192.168.49.x:30080` 접속 안 됨 | Docker 드라이버 특성. `minikube service --url` 사용 |
 | PowerShell `curl`이 이상한 출력을 냄 | `curl.exe`로 실행 |
+| `port-forward`가 `address already in use`로 실패 | 터널을 터미널 창 닫기나 강제 종료로 끄면 **ssh 자식 프로세스가 남아** 포트를 계속 잡고 있을 수 있다. `netstat -ano \| Select-String ":8080 "`로 PID를 찾아 `Get-Process -Id <PID>` 확인 → `ssh`면 종료. 터널은 항상 `Ctrl+C`로 끄자 |
 
 ---
 

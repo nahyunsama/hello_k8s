@@ -417,6 +417,7 @@ kubectl delete secret podinfo-tls -n lab
 | 503 Service Temporarily Unavailable | Service에 Ready인 파드가 없음. `kubectl get endpointslices` |
 | 502 Bad Gateway | Service의 `targetPort`가 틀렸거나 앱이 응답 못 함 |
 | 127.0.0.1 접속 자체가 안 됨 | `minikube tunnel`이 켜져 있는지 확인 |
+| 터널을 껐는데도 80/443 포트가 잡혀 있음 | 터널을 강제 종료하면 ssh 자식 프로세스가 남는다. `netstat -ano \| Select-String ":80 "` → PID가 `ssh`면 종료. 터널은 `Ctrl+C`로 끄자 |
 | blue와 green이 섞여서 나옴 | green의 Deployment/Service 라벨과 selector 확인 |
 | 카나리 비율이 0%로 동작 | 카나리 백엔드 Service가 다른 Ingress의 메인 백엔드로도 쓰이고 있음 → 전용 Service 사용 |
 
