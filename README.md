@@ -199,20 +199,6 @@
 
 ---
 
-## 💡 배운 개념 메모
-
-실습하면서 따로 알게 된 것들.
-
-- **ReplicaSet 해시**: 파드 템플릿으로 계산한다. 템플릿이 같으면 같은 ReplicaSet을 재사용한다.
-- **`rollout status`**: `apply`는 요청을 접수만 하고 바로 끝난다. 실제로 배포가 끝났는지는 `rollout status`로 기다려서 확인한다.
-- **`port-forward`**: 파드 하나에만 붙는 임시 터널이다. Service 로드밸런싱을 거치지 않는다.
-- **Service 로드밸런싱**: 별도 프로세스가 아니라 kube-proxy가 노드마다 써 둔 iptables 규칙이다. ClusterIP는 가상 IP다.
-- **kindnet (CNI)**: 파드에 IP를 주고 노드 간 라우팅 경로를 만든다. kube-proxy는 그 위에서 Service IP를 바꿔치기한다.
-- **`last-applied-configuration`**: `set image`나 `rollout undo`로 바꾼 내용은 이 메모에 반영되지 않는다. 파일을 고쳐서 `apply`하는 게 정석이다.
-- **롤링 업데이트**: replicas=3일 때 `maxSurge=1`, `maxUnavailable=0`이다. 새 파드가 Ready가 되기 전에는 옛 파드를 지우지 않는다. 자동 롤백은 없다.
-
----
-
 ## 📌 참고 사항
 
 | 항목 | 권장 |

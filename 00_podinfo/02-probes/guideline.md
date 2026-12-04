@@ -225,6 +225,22 @@ kubectl get deploy podinfo -n lab -o jsonpath='{.spec.template.spec.containers[0
 ```
 결과를 보고 왜 그런지 생각해 보자. (힌트: 01에서 `rollout undo` 할 때 본 경고 메시지, `last-applied-configuration`)
 
+**답변**
+
+apply는 3가지를 비교합니다
+
+| 비교 대상 | `PODINFO_UNREADY` |
+|---|---|
+| ① 지난번 apply한 내용 (`last-applied-configuration`) | 없음 |
+| ② 지금 `deployment.yaml` | 없음 |
+| ③ 현재 클러스터 상태 | **있음** (`set env`로 추가) |
+
+삭제 규칙은 "①에 있었는데 ②에서 사라진 것만 지운다" 입니다.
+
+PODINFO_UNREADY는 ①에도 ②에도 없습니다. apply가 보기에는 내가 넣은 적 없는 값이라, 다른 누군가가 관리하는 값으로 보고 건드리지 않습니다. set env는 ③만 바꾸고 ①의 기록은 갱신하지 않기 때문에 생기는 일입니다.
+
+이렇게 만든 이유는, HPA 같은 다른 도구가 바꾼 값을 apply가 함부로 지우면 곤란하기 때문입니다.
+
 ### 복구
 ```powershell
 kubectl set env deploy/podinfo PODINFO_UNREADY- -n lab    # 이름 뒤에 - 를 붙이면 삭제
@@ -344,11 +360,11 @@ kubectl delete -f .        # lab 네임스페이스는 유지
 ---
 
 ## ✅ 체크리스트
-- [ ] 01 파일 복사 후 readiness와 liveness probe 추가
-- [ ] `describe pod`에서 probe 설정 확인
-- [ ] ① readiness disable → `0/1`, 트래픽 제외, 재시작 없음 확인
-- [ ] ② `PODINFO_UNREADY`로 롤링 업데이트가 멈추는 것 확인
-- [ ] ②의 ❓ `apply`로 복구되는지 직접 확인하고 이유 생각해 보기
+- [x] 01 파일 복사 후 readiness와 liveness probe 추가
+- [x] `describe pod`에서 probe 설정 확인
+- [x] ① readiness disable → `0/1`, 트래픽 제외, 재시작 없음 확인
+- [x] ② `PODINFO_UNREADY`로 롤링 업데이트가 멈추는 것 확인
+- [x] ②의 ❓ `apply`로 복구되는지 직접 확인하고 이유 생각해 보기
 - [ ] ③ `PODINFO_UNHEALTHY`로 재시작 반복 확인
 - [ ] ④ 느린 시작 + liveness → 무한 재시작 확인
 - [ ] ④ startupProbe로 해결
