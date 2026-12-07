@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podinfo-env
+  namespace: lab
+data:
+  PODINFO_UI_MESSAGE: "changed!"
+  PODINFO_UI_COLOR: "#2e7d32"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: podinfo-files
+  namespace: lab
+data:
+  app.yaml: |
+    greeting: bonjour
+    feature:
+      darkmode: true

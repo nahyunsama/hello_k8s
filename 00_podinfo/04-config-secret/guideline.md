@@ -294,14 +294,14 @@ kubectl delete -f .
 ---
 
 ## ✅ 체크리스트
-- [ ] ConfigMap 2개(환경 변수용, 파일용) 작성
-- [ ] `envFrom`으로 환경 변수 주입, 브라우저에서 초록 배경 확인
-- [ ] 볼륨으로 파일 마운트, `cat`으로 확인
-- [ ] Secret을 `env`(secretKeyRef)와 볼륨 두 방식으로 주입
-- [ ] base64를 직접 디코딩해서 암호화가 아님을 확인
-- [ ] ConfigMap 수정 → 환경 변수는 그대로, 파일은 바뀌는 것 확인
-- [ ] `rollout restart`로 반영하고 `restartedAt` 어노테이션 확인
-- [ ] (보너스) `--dry-run=client -o yaml`로 YAML 생성
+- [x] ConfigMap 2개(환경 변수용, 파일용) 작성
+- [x] `envFrom`으로 환경 변수 주입, 브라우저에서 초록 배경 확인
+- [x] 볼륨으로 파일 마운트, `cat`으로 확인
+- [x] Secret을 `env`(secretKeyRef)와 볼륨 두 방식으로 주입
+- [x] base64를 직접 디코딩해서 암호화가 아님을 확인
+- [x] ConfigMap 수정 → 환경 변수는 그대로, 파일은 바뀌는 것 확인
+- [x] `rollout restart`로 반영하고 `restartedAt` 어노테이션 확인
+- [x] (보너스) `--dry-run=client -o yaml`로 YAML 생성
 
 ## 다음 단계
 ➡️ [05-service-types](../05-service-types/guideline.md): ClusterIP, NodePort, LoadBalancer, Headless로 서비스 노출 방식 비교

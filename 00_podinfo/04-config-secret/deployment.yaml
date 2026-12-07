@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: podinfo
+  namespace: lab
+  labels:
+    app: podinfo
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: podinfo
+  template:
+    metadata:
+      labels:
+        app: podinfo
+    spec:
+      containers:
+        - name: podinfo
+          image: ghcr.io/stefanprodan/podinfo:6.7.1
+          #command: ["sh", "-c", "echo 'starting slowoly...'; sleep 30; exec ./podinfo"]
+          ports:
+            - name: http
+              containerPort: 9898
+          #env:
+          #  - name: PODINFO_UI_MESSAGE
+          #    value: "hello k8s!"
+          envFrom:
+            - configMapRef:
+                name: podinfo-env
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: podinfo-secret
+                  key: DB_PASSWORD
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 12
+          volumeMounts:
+            - name: config-files
+              mountPath: /podinfo/config
+              readOnly: true
+            - name: secret-files
+              mountPath: /podinfo/secret
+              readOnly: true
+      volumes:
+        - name: config-files
+          configMap:
+            name: podinfo-files
+        - name: secret-files
+          secret:
+            secretName: podinfo-secret
