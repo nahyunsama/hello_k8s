@@ -320,13 +320,13 @@ kubectl delete -f .
 ---
 
 ## ✅ 체크리스트
-- [ ] NodePort 만들고 CLUSTER-IP도 함께 생긴 것 확인
-- [ ] 노드 3개 모두 30080으로 응답하는 것 확인
-- [ ] 파드가 없는 노드로도 접속되는 것 확인, `KUBE-NODEPORTS` 규칙 보기
-- [ ] (보너스) `externalTrafficPolicy: Local`과 비교
-- [ ] `minikube service --url`로 Windows에서 접속, hostname이 바뀌는 것 확인
-- [ ] LoadBalancer `<pending>` 확인 → `minikube tunnel`로 EXTERNAL-IP 받기
-- [ ] Headless Service로 nslookup 결과 비교
+- [x] NodePort 만들고 CLUSTER-IP도 함께 생긴 것 확인
+- [x] 노드 3개 모두 30080으로 응답하는 것 확인
+- [x] 파드가 없는 노드로도 접속되는 것 확인, `KUBE-NODEPORTS` 규칙 보기
+- [x] (보너스) `externalTrafficPolicy: Local`과 비교
+- [x] `minikube service --url`로 Windows에서 접속, hostname이 바뀌는 것 확인
+- [x] LoadBalancer `<pending>` 확인 → `minikube tunnel`로 EXTERNAL-IP 받기
+- [x] Headless Service로 nslookup 결과 비교
 
 ## 다음 단계
 ➡️ [06-scheduling](../06-scheduling/guideline.md): 멀티 노드에서 파드 배치를 내 마음대로 조절하기 ⭐
