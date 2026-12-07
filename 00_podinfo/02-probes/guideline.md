@@ -365,10 +365,10 @@ kubectl delete -f .        # lab 네임스페이스는 유지
 - [x] ① readiness disable → `0/1`, 트래픽 제외, 재시작 없음 확인
 - [x] ② `PODINFO_UNREADY`로 롤링 업데이트가 멈추는 것 확인
 - [x] ②의 ❓ `apply`로 복구되는지 직접 확인하고 이유 생각해 보기
-- [ ] ③ `PODINFO_UNHEALTHY`로 재시작 반복 확인
-- [ ] ④ 느린 시작 + liveness → 무한 재시작 확인
-- [ ] ④ startupProbe로 해결
-- [ ] `git diff --no-index ..\01-basic-deploy\deployment.yaml deployment.yaml`로 01과 달라진 점 확인
+- [x] ③ `PODINFO_UNHEALTHY`로 재시작 반복 확인
+- [x] ④ 느린 시작 + liveness → 무한 재시작 확인
+- [x] ④ startupProbe로 해결
+- [x] `git diff --no-index ..\01-basic-deploy\deployment.yaml deployment.yaml`로 01과 달라진 점 확인
 
 ## 다음 단계
 ➡️ [03-resources-hpa](../03-resources-hpa/guideline.md): requests/limits, OOMKilled, HPA 오토스케일링
