@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-hog
+  namespace: lab
+spec:
+  containers:
+    - name: stress
+      image: polinux/stress
+      resources:
+        requests:
+          cpu: 100m
+        limits:
+          cpu: 200m
+      command: ["stress"]
+      args: ["--cpu", "2"]

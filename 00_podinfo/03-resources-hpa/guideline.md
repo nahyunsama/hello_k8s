@@ -108,6 +108,8 @@ kubectl get pods -n lab -o custom-columns=NAME:.metadata.name,QOS:.status.qosCla
 ```
 ❓ podinfo는 `requests ≠ limits`이니 어떤 클래스일까? 예상해 보고 확인하자.
 
+- Bustable Class, 'kubectl get pods -n lab -o custom-columes=NAME:.metadata.name, QOS:.status.qosClass' 에 나온다.
+
 ---
 
 ## Step 3. 실습 ① 메모리 limit 초과 → OOMKilled
@@ -387,16 +389,16 @@ kubectl delete -f . --ignore-not-found
 ---
 
 ## ✅ 체크리스트
-- [ ] metrics-server 켜고 `kubectl top nodes` 확인
-- [ ] `describe node`에서 Requests 합계와 `top`의 실제 사용량 비교
-- [ ] QoS 클래스 예상하고 확인
-- [ ] ① memory-hog → `OOMKilled`, `Exit Code 137` 확인
-- [ ] ② cpu-hog → 죽지 않고 200m 근처에서 멈추는 것 확인
-- [ ] ③ requests를 노드보다 크게 → `Pending`, `Insufficient cpu` 확인
-- [ ] ④ `replicas` 지우고 HPA 적용
-- [ ] ④ 부하를 줘서 파드가 늘어나는 것 확인
-- [ ] ④ 부하를 멈추고 약 5분 뒤 줄어드는 것 확인
-- [ ] (보너스) `behavior`로 축소 속도 바꾸기
+- [x] metrics-server 켜고 `kubectl top nodes` 확인
+- [x] `describe node`에서 Requests 합계와 `top`의 실제 사용량 비교
+- [x] QoS 클래스 예상하고 확인
+- [x] ① memory-hog → `OOMKilled`, `Exit Code 137` 확인
+- [x] ② cpu-hog → 죽지 않고 200m 근처에서 멈추는 것 확인
+- [x] ③ requests를 노드보다 크게 → `Pending`, `Insufficient cpu` 확인
+- [x] ④ `replicas` 지우고 HPA 적용
+- [x] ④ 부하를 줘서 파드가 늘어나는 것 확인
+- [x] ④ 부하를 멈추고 약 5분 뒤 줄어드는 것 확인
+- [x] (보너스) `behavior`로 축소 속도 바꾸기
 
 ## 다음 단계
 ➡️ [04-config-secret](../04-config-secret/guideline.md): ConfigMap과 Secret으로 설정 주입하기
