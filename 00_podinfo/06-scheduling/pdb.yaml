@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: podinfo
+  namespace: lab
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: podinfo

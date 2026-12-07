@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: podinfo
+  namespace: lab
+  labels:
+    app: podinfo
+spec:
+  replicas: 3
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: podinfo
+  template:
+    metadata:
+      labels:
+        app: podinfo
+    spec:
+      #tolerations:
+      #  - key: dedicated
+      #    operator: Equal
+      #    value: db
+      #    effect: NoSchedule
+
+      #nodeSelector:
+      #  tier: backend
+
+      #topologySpreadConstraints:
+      #  - maxSkew: 1
+      #    topologyKey: kubernetes.io/hostname
+      #    whenUnsatisfiable: DoNotSchedule
+      #    labelSelector:
+      #      matchLabels:
+      #        app: podinfo
+
+      #affinity:
+        #podAntiAffinity:
+          #requiredDuringSchedulingIgnoredDuringExecution: # require, 필수
+          #  - labelSelector:
+          #      matchLabels:
+          #        app: podinfo
+          #    topologyKey: kubernetes.io/hostname
+
+          #preferredDuringSchedulingIgnoredDuringExecution: # prefer, 최대한 준수
+          #  - weight: 100
+          #    podAffinityTerm:
+          #      labelSelector:
+          #        matchLabels:
+          #          app: podinfo
+          #      topologyKey: kubernetes.io/hostname
+
+      containers:
+        - name: podinfo
+          image: ghcr.io/stefanprodan/podinfo:6.7.1
+          #command: ["sh", "-c", "echo 'starting slowoly...'; sleep 30; exec ./podinfo"]
+          ports:
+            - name: http
+              containerPort: 9898
+          env:
+            - name: PODINFO_UI_MESSAGE
+              value: "hello k8s!"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 12

@@ -609,19 +609,19 @@ kubectl get nodes -L tier                                            # tier 라�
 ---
 
 ## ✅ 체크리스트
-- [ ] 노드별 파드 개수 세는 명령어(`Get-PodSpread`) 준비
-- [ ] ① required anti-affinity → 롤링 업데이트 교착 → `strategy`로 해결
-- [ ] ① replicas 4 → `Pending` 확인 → preferred로 바꿔서 비교
-- [ ] ② topologySpreadConstraints로 2/2/2, 3/2/2 분산
-- [ ] ③ nodeSelector로 m02에만 배치, 라벨을 떼도 기존 파드는 유지되는 것 확인
-- [ ] ④ NoSchedule taint → 기존 파드 유지, 새 파드는 피함
-- [ ] ④ toleration은 "허락"이지 "끌어당김"이 아님을 확인
-- [ ] ④ NoExecute taint → 즉시 퇴거, DaemonSet은 남는 것 확인
-- [ ] ⑤ cordon → drain → uncordon, 파드가 자동으로 돌아오지 않는 것 확인
-- [ ] ⑥ PDB로 drain이 막히는 것 확인
-- [ ] (보너스) topology spread + drain 함정
-- [ ] (보너스) 노드 끄기 → NotReady → 5분 뒤 재배치
-- [ ] 정리: 노드 라벨, taint, cordon 원복
+- [x] 노드별 파드 개수 세는 명령어(`Get-PodSpread`) 준비
+- [x] ① required anti-affinity → 롤링 업데이트 교착 → `strategy`로 해결
+- [x] ① replicas 4 → `Pending` 확인 → preferred로 바꿔서 비교
+- [x] ② topologySpreadConstraints로 2/2/2, 3/2/2 분산
+- [x] ③ nodeSelector로 m02에만 배치, 라벨을 떼도 기존 파드는 유지되는 것 확인
+- [x] ④ NoSchedule taint → 기존 파드 유지, 새 파드는 피함
+- [x] ④ toleration은 "허락"이지 "끌어당김"이 아님을 확인
+- [x] ④ NoExecute taint → 즉시 퇴거, DaemonSet은 남는 것 확인
+- [x] ⑤ cordon → drain → uncordon, 파드가 자동으로 돌아오지 않는 것 확인
+- [x] ⑥ PDB로 drain이 막히는 것 확인
+- [x] (보너스) topology spread + drain 함정
+- [x] (보너스) 노드 끄기 → NotReady → 5분 뒤 재배치
+- [x] 정리: 노드 라벨, taint, cordon 원복
 
 ## 다음 단계
 ➡️ [07-ingress](../07-ingress/guideline.md): 도메인으로 여러 서비스를 외부에 노출하기
