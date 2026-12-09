@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: lab-dev
+
+resources:
+  - ../../base
+  - namespace.yaml
+
+labels:
+  - pairs:
+      env: dev
+
+configMapGenerator:
+  - name: podinfo-env
+    behavior: merge
+    literals:
+      #- PODINFO_UI_MESSAGE=hello from DEV
+      - PODINFO_UI_MESSAGE=dev changed!
+      - PODINFO_UI_COLOR=#2e7d32
+
+patches:
+  - target:
+      kind: Deployment
+      name: podinfo
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value:
+          - name: PODINFO_LEVEL
+            value: debug

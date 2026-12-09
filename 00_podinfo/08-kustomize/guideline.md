@@ -351,15 +351,15 @@ kubectl delete -k overlays/prod
 ---
 
 ## ✅ 체크리스트
-- [ ] 지금까지 만든 deployment.yaml 개수 세어 보기
-- [ ] base 작성 (namespace 제거, envFrom, configMapGenerator)
-- [ ] `kubectl kustomize base`로 해시 붙은 ConfigMap 이름 확인
-- [ ] dev overlay: namespace, labels, configMap merge
-- [ ] prod overlay: replicas, images, patch
-- [ ] dev와 prod의 최종 YAML diff 비교
-- [ ] 같은 이름의 Deployment가 두 네임스페이스에 있는 것 확인
-- [ ] ConfigMap 값 변경 → 자동 롤링 업데이트 확인 (04와 비교)
-- [ ] (보너스) JSON Patch
+- [x] 지금까지 만든 deployment.yaml 개수 세어 보기
+- [x] base 작성 (namespace 제거, envFrom, configMapGenerator)
+- [x] `kubectl kustomize base`로 해시 붙은 ConfigMap 이름 확인
+- [x] dev overlay: namespace, labels, configMap merge
+- [x] prod overlay: replicas, images, patch
+- [x] dev와 prod의 최종 YAML diff 비교
+- [x] 같은 이름의 Deployment가 두 네임스페이스에 있는 것 확인
+- [x] ConfigMap 값 변경 → 자동 롤링 업데이트 확인 (04와 비교)
+- [x] (보너스) JSON Patch
 
 ## 다음 단계
 ➡️ [09-helm](../09-helm/guideline.md): 같은 앱을 Helm 차트로 배포하고 Kustomize와 비교하기

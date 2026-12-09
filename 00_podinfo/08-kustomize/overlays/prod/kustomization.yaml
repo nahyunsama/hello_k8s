@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: lab-prod
+
+resources:
+  - ../../base
+  - namespace.yaml
+
+labels:
+  - pairs:
+      env: prod
+
+replicas:
+  - name: podinfo
+    count: 3
+
+images:
+  - name: ghcr.io/stefanprodan/podinfo
+    newTag: 6.7.0
+
+configMapGenerator:
+  - name: podinfo-env
+    behavior: merge
+    literals:
+      - PODINFO_UI_MESSAGE=hello from PRDO
+
+patches:
+  - path: patch-resources.yaml
