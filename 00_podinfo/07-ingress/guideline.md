@@ -356,6 +356,8 @@ kubectl apply -f service-canary.yaml -f ingress-canary.yaml
 
 ❓ 해볼 만한 실험: `ingress-canary.yaml`의 backend를 `podinfo-green`으로 바꿔서 apply하고 다시 100번 요청해 보자. 위 함정을 직접 확인할 수 있다.
 
+podinfo-green은 이미 main backend로 쓰고 있기 때문에 설정이 무시 당해서 blue 트래픽을 전부 blue로 보냄 (문제에 제시된 함정)
+
 ```powershell
 kubectl delete -f ingress-canary.yaml -f service-canary.yaml
 ```
@@ -433,16 +435,16 @@ kubectl delete -f . --ignore-not-found
 ---
 
 ## ✅ 체크리스트
-- [ ] ingress 애드온 켜고 컨트롤러 파드와 IngressClass 확인
-- [ ] blue, green 앱 두 개 배포 (라벨 4군데 주의)
-- [ ] 도메인별 Ingress 작성, `describe ingress` 확인
-- [ ] `minikube tunnel` + `curl.exe -H "Host: ..."`로 도메인별 응답 확인
-- [ ] 규칙에 없는 도메인은 404인 것 확인
-- [ ] hosts 파일 등록 후 브라우저로 접속
-- [ ] 컨트롤러의 nginx.conf에서 내 규칙 찾기
-- [ ] (보너스) 경로별 라우팅 + rewrite
-- [ ] (보너스) 카나리 20% 배포
-- [ ] (보너스) TLS 적용, HTTP → HTTPS 리다이렉트 확인
+- [x] ingress 애드온 켜고 컨트롤러 파드와 IngressClass 확인
+- [x] blue, green 앱 두 개 배포 (라벨 4군데 주의)
+- [x] 도메인별 Ingress 작성, `describe ingress` 확인
+- [x] `minikube tunnel` + `curl.exe -H "Host: ..."`로 도메인별 응답 확인
+- [x] 규칙에 없는 도메인은 404인 것 확인
+- [x] hosts 파일 등록 후 브라우저로 접속
+- [x] 컨트롤러의 nginx.conf에서 내 규칙 찾기
+- [x] (보너스) 경로별 라우팅 + rewrite
+- [x] (보너스) 카나리 20% 배포
+- [x] (보너스) TLS 적용, HTTP → HTTPS 리다이렉트 확인
 
 ## 다음 단계
 ➡️ [08-kustomize](../08-kustomize/guideline.md): 폴더마다 복사한 중복 YAML을 base/overlay로 정리하기

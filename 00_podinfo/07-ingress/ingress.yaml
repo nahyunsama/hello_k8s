@@ -1,0 +1,32 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: podinfo
+  namespace: lab
+spec:
+  ingressClassName: nginx
+  #tls:
+  #  - hosts:
+  #    - blue.podinfo.local
+  #    secretName: podinfo-tls
+  rules:
+    - host: blue.podinfo.local           
+      http:
+        paths:
+          - path: /
+            pathType: Prefix             
+            backend:
+              service:
+                name: podinfo            
+                port:
+                  name: http
+    - host: green.podinfo.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: podinfo-green
+                port:
+                  name: http

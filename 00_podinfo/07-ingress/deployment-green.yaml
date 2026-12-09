@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: podinfo-green
+  namespace: lab
+  labels:
+    app: podinfo-green
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: podinfo-green
+  template:
+    metadata:
+      labels:
+        app: podinfo-green
+    spec:
+      containers:
+        - name: podinfo
+          image: ghcr.io/stefanprodan/podinfo:6.7.1
+          #command: ["sh", "-c", "echo 'starting slowoly...'; sleep 30; exec ./podinfo"]
+          ports:
+            - name: http
+              containerPort: 9898
+          env:
+            - name: PODINFO_UI_MESSAGE
+              value: "I am GREEN"
+            - name: PODINFO_UI_COLOR
+              value: "#2e7d32"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 12
