@@ -1,0 +1,8 @@
+replicaCount: 2
+ui:
+  message: "hello from values files"
+  color: "#6a1b9a"
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
