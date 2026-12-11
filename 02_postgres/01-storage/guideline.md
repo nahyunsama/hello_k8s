@@ -45,11 +45,11 @@ StorageClass가 있으면 PVC만 만들어도 PV가 **자동으로** 만들어�
 ## Step 1. 준비
 
 ### 스토리지 애드온 확인
-```powershell
+```bash
 minikube addons enable volumesnapshots
 minikube addons enable csi-hostpath-driver
 kubectl get sc
-kubectl get pods -n kube-system -o wide | Select-String csi
+kubectl get pods -n kube-system -o wide | grep csi
 ```
 ✅ StorageClass `csi-hostpath-sc`가 보이고, `csi-hostpathplugin` 파드가 **노드마다 하나씩** 떠 있다.
 
@@ -75,8 +75,8 @@ kind: Namespace
 metadata:
   name: db
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\02_postgres
+```bash
+cd ~/program/hello_k8s/02_postgres
 kubectl apply -f namespace.yaml
 cd 01-storage
 ```
@@ -100,7 +100,7 @@ spec:
     requests:
       storage: 1Gi
 ```
-```powershell
+```bash
 kubectl apply -f pvc.yaml
 kubectl get pvc -n db
 kubectl get pv
@@ -139,13 +139,13 @@ spec:
       persistentVolumeClaim:
         claimName: data
 ```
-```powershell
+```bash
 kubectl apply -f writer.yaml
 kubectl wait pod/writer -n db --for=condition=Ready --timeout=120s
 kubectl logs writer -n db
 ```
 파드를 지우고 다시 만든다.
-```powershell
+```bash
 kubectl delete pod writer -n db
 kubectl apply -f writer.yaml
 kubectl wait pod/writer -n db --for=condition=Ready --timeout=120s
@@ -160,9 +160,9 @@ kubectl logs writer -n db
 ## Step 4. 실습: 볼륨은 노드에 묶여 있다 ⭐
 
 ### 4-1. PV가 어느 노드에 있는지 보기
-```powershell
-$pv = kubectl get pvc data -n db -o jsonpath='{.spec.volumeName}'
-kubectl get pv $pv -o jsonpath='{.spec.nodeAffinity}'
+```bash
+pv=$(kubectl get pvc data -n db -o jsonpath='{.spec.volumeName}')
+kubectl get pv $pv -o jsonpath='{.spec.nodeAffinity}'; echo
 ```
 ✅ 예상 결과
 ```json
@@ -195,7 +195,7 @@ spec:
       persistentVolumeClaim:
         claimName: data
 ```
-```powershell
+```bash
 kubectl delete pod writer -n db
 kubectl apply -f writer-pinned.yaml
 kubectl get pod writer-pinned -n db
@@ -217,7 +217,7 @@ kubectl describe pod writer-pinned -n db
 
 00_podinfo/06에서 drain으로 파드를 옮겨봤다. **볼륨을 쓰는 파드는 그렇게 쉽게 옮겨지지 않는다.** 이게 StatefulSet과 DB 운영이 어려운 이유다.
 
-```powershell
+```bash
 kubectl delete pod writer-pinned -n db
 ```
 
@@ -226,7 +226,7 @@ kubectl delete pod writer-pinned -n db
 ## Step 5. 실습: Immediate vs WaitForFirstConsumer
 
 ### 문제
-```powershell
+```bash
 kubectl get sc csi-hostpath-sc
 ```
 `VOLUMEBINDINGMODE`가 **`Immediate`** 다. PVC를 만드는 **즉시** 아무 노드에나 PV를 만든다. 파드가 어디에 뜰지 모르는 상태에서 말이다.
@@ -264,21 +264,21 @@ spec:
     requests:
       storage: 1Gi
 ```
-```powershell
+```bash
 kubectl apply -f storageclass-wffc.yaml
 kubectl get pvc -n db
 ```
 ✅ `data-wffc`는 **`Pending`**. 아직 쓰는 파드가 없으니 PV를 만들지 않고 기다린다.
-```powershell
+```bash
 kubectl describe pvc data-wffc -n db       # Events: waiting for first consumer to be created before binding
 ```
 이제 이 PVC를 쓰는 파드를 원하는 노드에 띄운다. `writer-pinned.yaml`에서 `claimName`을 `data-wffc`로 바꾸고 이름도 `writer-wffc`로 바꿔서 apply한다.
-```powershell
+```bash
 kubectl apply -f writer-pinned.yaml
 kubectl get pod writer-wffc -n db -o wide
 kubectl get pvc data-wffc -n db
-$pv = kubectl get pvc data-wffc -n db -o jsonpath='{.spec.volumeName}'
-kubectl get pv $pv -o jsonpath='{.spec.nodeAffinity}'
+pv=$(kubectl get pvc data-wffc -n db -o jsonpath='{.spec.volumeName}')
+kubectl get pv $pv -o jsonpath='{.spec.nodeAffinity}'; echo
 ```
 ✅ 파드가 원하는 노드(minikube)에 뜨고, PV도 **같은 노드**에 만들어졌다.
 
@@ -288,7 +288,7 @@ kubectl get pv $pv -o jsonpath='{.spec.nodeAffinity}'
 
 ## Step 6. 실습: PVC를 지우면?
 
-```powershell
+```bash
 kubectl delete pod writer-wffc -n db
 kubectl get pv
 kubectl delete pvc data -n db
@@ -315,7 +315,7 @@ kubectl get pv
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete pod --all -n db
 kubectl delete pvc --all -n db
 kubectl get pv                             # db 관련 PV가 없는지 확인

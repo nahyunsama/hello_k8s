@@ -30,16 +30,16 @@ http_requests_total{status="500"} 3
 
 ## Step 1. 설치
 
-```powershell
+```bash
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 helm search repo prometheus-community/kube-prometheus-stack
 
-helm install monitoring prometheus-community/kube-prometheus-stack `
+helm install monitoring prometheus-community/kube-prometheus-stack \
   -n monitoring --create-namespace --wait --timeout 10m
 ```
 ✅ 2분 안팎 걸린다.
-```powershell
+```bash
 kubectl get pods -n monitoring
 ```
 ```
@@ -56,9 +56,9 @@ prometheus-monitoring-kube-prometheus-prometheus-0       2/2   Running
 > ⚠️ **릴리스 이름 `monitoring`을 기억하자.** 02와 03에서 이 이름이 라벨로 필요하다.
 
 ### 무엇이 설치됐나
-```powershell
+```bash
 kubectl get deploy,sts,ds -n monitoring
-kubectl get crd | Select-String monitoring.coreos.com
+kubectl get crd | grep monitoring.coreos.com
 kubectl top nodes
 ```
 🔍 관찰 포인트
@@ -70,7 +70,7 @@ kubectl top nodes
 
 ## Step 2. Prometheus UI
 
-```powershell
+```bash
 kubectl port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090 -n monitoring
 ```
 http://localhost:9090
@@ -108,14 +108,13 @@ count by (namespace) (kube_pod_info)
 
 ## Step 3. Grafana
 
-```powershell
+```bash
 # 새 터미널
 kubectl port-forward svc/monitoring-grafana 3000:80 -n monitoring
 ```
 로그인 정보는 Secret에 있다.
-```powershell
-$pw = kubectl get secret monitoring-grafana -n monitoring -o jsonpath='{.data.admin-password}'
-[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pw))
+```bash
+kubectl get secret monitoring-grafana -n monitoring -o jsonpath='{.data.admin-password}' | base64 -d; echo
 ```
 http://localhost:3000 → 사용자 `admin`, 위에서 나온 비밀번호
 
@@ -131,7 +130,7 @@ http://localhost:3000 → 사용자 `admin`, 위에서 나온 비밀번호
 🔍 **Compute Resources / Pod** 대시보드에서 CPU 그래프를 보면 **requests와 limits가 선으로** 표시된다. 00_podinfo/03에서 배운 개념이 그래프로 보인다.
 
 ### 3-2. 이 대시보드들은 어디서 왔을까?
-```powershell
+```bash
 kubectl get cm -n monitoring -l grafana_dashboard=1
 ```
 🔍 대시보드가 **ConfigMap**으로 들어 있다. Grafana 파드 안의 sidecar 컨테이너가 `grafana_dashboard=1` 라벨이 붙은 ConfigMap을 찾아서 자동으로 불러온다. 내 대시보드도 이렇게 코드(YAML)로 관리할 수 있다.
@@ -140,7 +139,7 @@ kubectl get cm -n monitoring -l grafana_dashboard=1
 
 ## Step 4. Alertmanager UI
 
-```powershell
+```bash
 # 새 터미널
 kubectl port-forward svc/monitoring-kube-prometheus-alertmanager 9093:9093 -n monitoring
 ```
@@ -173,11 +172,11 @@ http://localhost:9093
 
 ## 🧹 정리
 02, 03에서 계속 쓰니 **지우지 않는다.** 전부 끝난 뒤:
-```powershell
+```bash
 helm uninstall monitoring -n monitoring
 kubectl delete ns monitoring
 # CRD는 Helm이 지우지 않는다 (02_postgres/03 참고)
-kubectl get crd -o name | Select-String monitoring.coreos.com | ForEach-Object { kubectl delete $_ }
+kubectl get crd -o name | grep monitoring.coreos.com | xargs -r kubectl delete
 ```
 
 ---

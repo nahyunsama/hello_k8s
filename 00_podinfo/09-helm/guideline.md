@@ -20,17 +20,17 @@ Chart(템플릿) + Values(설정값) ──helm──▶ 최종 YAML ──▶ �
 
 ### Helm 설치 확인
 
-```powershell
+```bash
 helm version
 ```
 
 > 이 가이드는 **Helm v4** (v4.3.2)로 검증했다. v3에서도 명령어는 같다.
-`'helm' 용어가 cmdlet ... 이름으로 인식되지 않습니다` 같은 에러가 나오면 Helm이 없거나 PATH에 없는 것이다. 아래 중 하나로 설치하고 **PowerShell을 새로 연다.**
+`helm: command not found` 같은 에러가 나오면 Helm이 없거나 PATH에 없는 것이다. 아래 중 하나로 설치하고 **터미널을 새로 연다.** (또는 `hash -r`)
 
-```powershell
-winget install Helm.Helm
-# 또는 (chocolatey를 쓴다면)
-choco install kubernetes-helm
+```bash
+sudo dnf install helm             # Fedora
+# 또는 공식 설치 스크립트 (배포판 무관)
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 | bash
 ```
 
 ---
@@ -39,21 +39,21 @@ choco install kubernetes-helm
 
 ### Step 1. 준비
 
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
-kubectl delete -k 08-kustomize\overlays\dev --ignore-not-found
-kubectl delete -k 08-kustomize\overlays\prod --ignore-not-found
+```bash
+cd ~/program/hello_k8s/00_podinfo
+kubectl delete -k 08-kustomize/overlays/dev --ignore-not-found
+kubectl delete -k 08-kustomize/overlays/prod --ignore-not-found
 kubectl apply -f namespace.yaml
 cd 09-helm
 ```
 
 ### Step 2. 저장소 등록 & 차트 살펴보기
 
-```powershell
+```bash
 helm repo add podinfo https://stefanprodan.github.io/podinfo
 helm repo update
 helm search repo podinfo
-helm search repo podinfo --versions | Select-Object -First 5     # 차트 버전 목록
+helm search repo podinfo --versions | head -5     # 차트 버전 목록
 ```
 
 | 열 | 의미 |
@@ -65,26 +65,26 @@ helm search repo podinfo --versions | Select-Object -First 5     # 차트 버전
 
 설정 가능한 값 보기:
 
-```powershell
+```bash
 helm show values podinfo/podinfo > podinfo-default-values.yaml
-code podinfo-default-values.yaml          # VS Code로 열기 (메모장도 OK)
+code podinfo-default-values.yaml          # VS Code로 열기 (vi, nano, less도 OK)
 ```
 
 🔍 `replicaCount`, `ui.message`, `ui.color`, `service.type`, `hpa.enabled`, `ingress.enabled`... 01~07에서 직접 써봤던 것들이 **전부 옵션으로** 들어 있다.
 
 ### Step 3. 설치하기 전에 미리 보기
 
-```powershell
-helm template my-podinfo podinfo/podinfo -n lab | Select-Object -First 80
+```bash
+helm template my-podinfo podinfo/podinfo -n lab | head -80
 ```
 
 ✅ 클러스터에 설치하지 않고 **만들어질 YAML만 출력**한다. 01에서 직접 쓴 Deployment, Service와 구조가 같다.
 
 ### Step 4. 설치
 
-```powershell
-helm install my-podinfo podinfo/podinfo -n lab `
-  --set replicaCount=3 `
+```bash
+helm install my-podinfo podinfo/podinfo -n lab \
+  --set replicaCount=3 \
   --set ui.message="hello helm!"
 
 helm list -n lab
@@ -93,7 +93,7 @@ kubectl get all -n lab
 
 ✅ Release 이름(`my-podinfo`)이 리소스 이름이 된다.
 
-```powershell
+```bash
 kubectl port-forward svc/my-podinfo 8080:9898 -n lab
 ```
 
@@ -116,7 +116,7 @@ resources:
     memory: 64Mi
 ```
 
-```powershell
+```bash
 # 바뀔 내용 미리 보기 (helm-diff 플러그인 없이 kubectl diff 활용)
 helm template my-podinfo podinfo/podinfo -n lab -f my-values.yaml | kubectl diff -n lab -f -
 helm upgrade my-podinfo podinfo/podinfo -n lab -f my-values.yaml
@@ -127,7 +127,7 @@ kubectl get pods -n lab -w
 
 ### Step 6. 이력 & 롤백
 
-```powershell
+```bash
 helm history my-podinfo -n lab
 ```
 
@@ -137,7 +137,7 @@ REVISION  STATUS      CHART           APP VERSION  DESCRIPTION
 2         deployed    podinfo-6.x.x   6.x.x        Upgrade complete
 ```
 
-```powershell
+```bash
 helm rollback my-podinfo 1 -n lab
 helm history my-podinfo -n lab        # 롤백도 새 리비전(3)으로 기록된다
 helm get values my-podinfo -n lab     # 현재 적용된 설정값
@@ -153,7 +153,7 @@ helm get manifest my-podinfo -n lab   # 현재 적용된 최종 YAML
 
 ### Step 7. Helm은 기록을 어디에 저장할까?
 
-```powershell
+```bash
 kubectl get secret -n lab -l owner=helm
 ```
 
@@ -168,8 +168,8 @@ sh.helm.release.v1.my-podinfo.v3   helm.sh/release.v1   1
 
 ### Step 8. 차트 기능 켜보기 (HPA)
 
-```powershell
-helm upgrade my-podinfo podinfo/podinfo -n lab -f my-values.yaml `
+```bash
+helm upgrade my-podinfo podinfo/podinfo -n lab -f my-values.yaml \
   --set hpa.enabled=true --set hpa.maxReplicas=5 --set hpa.cpu=50
 kubectl get hpa -n lab
 ```
@@ -179,7 +179,7 @@ kubectl get hpa -n lab
 
 ### Step 9. 삭제
 
-```powershell
+```bash
 helm uninstall my-podinfo -n lab
 kubectl get all -n lab
 kubectl get secret -n lab -l owner=helm     # 기록 Secret도 같이 지워진다
@@ -207,8 +207,8 @@ kubectl get secret -n lab -l owner=helm     # 기록 Secret도 같이 지워진�
         └── NOTES.txt
 ```
 
-```powershell
-New-Item -ItemType Directory -Force mypodinfo\templates
+```bash
+mkdir -p mypodinfo/templates
 ```
 
 > 💡 `helm create mypodinfo`를 하면 뼈대를 자동으로 만들어 준다. 하지만 기능이 많아서 처음 보기엔 복잡하다. 이번에는 **필요한 것만 직접** 만들고, 다 만든 뒤에 `helm create`로 만든 것과 비교해 보자.
@@ -357,7 +357,7 @@ spec:
 
 ### Step 15. 검사 → 렌더링 → 설치
 
-```powershell
+```bash
 helm lint mypodinfo                                # 문법 검사
 helm template blue mypodinfo -n lab                # 최종 YAML 확인
 helm install blue mypodinfo -n lab --set ui.message="I am BLUE" --set ui.color="#1565c0"
@@ -367,7 +367,7 @@ helm install blue mypodinfo -n lab --set ui.message="I am BLUE" --set ui.color="
 
 ### Step 16. 같은 차트로 릴리스 두 개 ⭐
 
-```powershell
+```bash
 helm install green mypodinfo -n lab --set ui.message="I am GREEN" --set ui.color="#2e7d32"
 helm list -n lab
 kubectl get deploy,svc -n lab
@@ -396,8 +396,8 @@ resources:
     memory: 256Mi
 ```
 
-```powershell
-helm template blue mypodinfo -f mypodinfo/values-prod.yaml | Select-String -Pattern "replicas|image:|cpu"
+```bash
+helm template blue mypodinfo -f mypodinfo/values-prod.yaml | grep -E "replicas|image:|cpu"
 helm upgrade blue mypodinfo -n lab -f mypodinfo/values-prod.yaml
 helm history blue -n lab
 ```
@@ -406,7 +406,7 @@ helm history blue -n lab
 
 ❓ blue의 배경색을 확인해 보자.
 
-```powershell
+```bash
 kubectl get deploy blue -n lab -o jsonpath='{.spec.template.spec.containers[0].env}'
 ```
 
@@ -448,24 +448,24 @@ data:
 
 🔍 ConfigMap 내용의 해시를 파드 템플릿 어노테이션에 넣는다. 값이 바뀌면 해시가 바뀌고 → 템플릿이 바뀌고 → 롤링 업데이트가 일어난다.
 
-```powershell
+```bash
 helm upgrade blue mypodinfo -n lab --reuse-values --set ui.message="checksum works!"
 kubectl get pods -n lab -w
 ```
 
 ### Step 19. `helm create`와 비교
 
-```powershell
+```bash
 helm create compare-chart
-Get-ChildItem compare-chart -Recurse | Select-Object FullName
+tree compare-chart                         # tree가 없으면: find compare-chart
 ```
 
 🔍 `_helpers.tpl`(이름 생성 함수), `serviceaccount.yaml`, `hpa.yaml`, `ingress.yaml`, `tests/`... 실무 차트에 필요한 것들이 들어 있다. 하나씩 열어보면 내가 만든 차트보다 무엇이 더 있는지 보인다.
 
 🔍 Helm 4의 뼈대에는 **`httproute.yaml`** 도 있다. 07에서 소개한 Ingress의 후속 표준 **Gateway API**의 리소스다. Helm 기본 뼈대에까지 들어갈 정도로 Gateway API가 표준이 되어 가고 있다.
 
-```powershell
-Remove-Item -Recurse compare-chart        # 다 봤으면 삭제
+```bash
+rm -rf compare-chart        # 다 봤으면 삭제
 ```
 
 ---
@@ -502,7 +502,7 @@ Remove-Item -Recurse compare-chart        # 다 봤으면 삭제
 
 ## 🧹 정리
 
-```powershell
+```bash
 helm uninstall blue green -n lab
 helm list -A
 ```

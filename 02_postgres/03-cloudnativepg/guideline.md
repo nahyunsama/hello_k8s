@@ -35,7 +35,7 @@ Operator가 하는 것: 파드 3개, PVC 3개, Service 3개, Secret, 복제 설�
 
 ## Step 1. Operator 설치
 
-```powershell
+```bash
 helm repo add cnpg https://cloudnative-pg.github.io/charts
 helm repo update
 helm search repo cnpg/cloudnative-pg
@@ -44,10 +44,10 @@ helm install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace --wait
 kubectl get pods -n cnpg-system
 ```
 새로 생긴 리소스 종류를 보자.
-```powershell
-kubectl get crd | Select-String cnpg
-kubectl api-resources | Select-String postgresql.cnpg.io
-kubectl explain cluster.spec --api-version=postgresql.cnpg.io/v1 | Select-Object -First 40
+```bash
+kubectl get crd | grep cnpg
+kubectl api-resources | grep postgresql.cnpg.io
+kubectl explain cluster.spec --api-version=postgresql.cnpg.io/v1 | head -40
 ```
 🔍 `clusters`, `backups`, `scheduledbackups`, `poolers`, `databases`... **K8s에 PostgreSQL 전용 리소스가 추가됐다.** `kubectl explain`까지 동작한다.
 
@@ -62,8 +62,8 @@ kubectl explain cluster.spec --api-version=postgresql.cnpg.io/v1 | Select-Object
     ├── guideline.md
     └── cluster.yaml
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\02_postgres
+```bash
+cd ~/program/hello_k8s/02_postgres
 kubectl apply -f namespace.yaml
 cd 03-cloudnativepg
 ```
@@ -93,7 +93,7 @@ spec:
 ```
 **이게 전부다.** 02에서 Service, StatefulSet, Secret을 직접 썼던 것과 비교해 보자.
 
-```powershell
+```bash
 kubectl apply -f cluster.yaml
 kubectl get cluster -n db -w
 ```
@@ -110,7 +110,7 @@ pg     2m30s 3           3       Cluster in healthy state   pg-1
 
 ## Step 3. Operator가 만든 것들 둘러보기
 
-```powershell
+```bash
 kubectl get pods -n db -o wide -L cnpg.io/instanceRole
 kubectl get pvc,svc,secret -n db
 ```
@@ -127,19 +127,20 @@ pg-3   1/1     Running   minikube       replica
 - Service 3개(`pg-rw`, `pg-ro`, `pg-r`)와 Secret(`pg-app` 등)이 생겼다.
 
 ### 접속 정보 꺼내기
-```powershell
-kubectl get secret pg-app -n db -o jsonpath='{.data}' | ConvertFrom-Json | Get-Member -MemberType NoteProperty | Select-Object Name
-$pw = kubectl get secret pg-app -n db -o jsonpath='{.data.password}'
-$pw = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pw))
-$pw
+```bash
+kubectl get secret pg-app -n db -o jsonpath='{.data}' | jq -r 'keys[]'      # 키 이름만 보기
+pw=$(kubectl get secret pg-app -n db -o jsonpath='{.data.password}' | base64 -d)
+echo $pw
 ```
+> 💡 `$pw`는 지금 열린 터미널에만 있는 셸 변수다. 다른 터미널에서 아래 명령을 실행한다면 위의 `pw=$(...)` 줄을 먼저 다시 실행한다.
+
 🔍 `pg-app` Secret에 `username`, `password`, `host`, `uri`, `jdbc-uri`까지 들어 있다. **앱이 이 Secret만 마운트하면** 바로 DB에 붙을 수 있다.
 
 ---
 
 ## Step 4. 복제 확인: Primary에 쓰고 Replica에서 읽기
 
-```powershell
+```bash
 kubectl run psql -n db --image=postgres:17-alpine --rm -it --restart=Never --env="PGPASSWORD=$pw" -- sh
 ```
 클라이언트 안에서:
@@ -170,17 +171,17 @@ ERROR:  cannot execute INSERT in a read-only transaction    ← Replica는 읽�
 ## Step 5. 실습: Primary 죽이기 → 자동 failover ⭐
 
 **터미널 A**: 클러스터 상태 관찰
-```powershell
+```bash
 kubectl get cluster pg -n db -w
 ```
 **터미널 B**: 파드 역할 관찰
-```powershell
+```bash
 kubectl get pods -n db -L cnpg.io/instanceRole -w
 ```
 **터미널 C**: 현재 Primary 삭제
-```powershell
-$primary = kubectl get cluster pg -n db -o jsonpath='{.status.currentPrimary}'
-"현재 Primary: $primary"
+```bash
+primary=$(kubectl get cluster pg -n db -o jsonpath='{.status.currentPrimary}')
+echo "현재 Primary: $primary"
 kubectl delete pod $primary -n db
 ```
 ✅ 관찰 결과
@@ -188,7 +189,7 @@ kubectl delete pod $primary -n db
 2. 지운 파드(`pg-1`)는 다시 떠서 **Replica로** 합류한다.
 3. 상태가 다시 `Cluster in healthy state`가 된다.
 
-```powershell
+```bash
 kubectl get cluster pg -n db
 kubectl get pods -n db -L cnpg.io/instanceRole
 kubectl get endpointslices -n db -l kubernetes.io/service-name=pg-rw
@@ -196,7 +197,7 @@ kubectl get endpointslices -n db -l kubernetes.io/service-name=pg-rw
 🔍 `pg-rw` Service의 엔드포인트가 **새 Primary의 IP**로 바뀌어 있다. 앱은 접속 주소(`pg-rw`)를 바꿀 필요가 없다.
 
 데이터도 확인하자.
-```powershell
+```bash
 kubectl run psql -n db --image=postgres:17-alpine --rm -it --restart=Never --env="PGPASSWORD=$pw" -- psql -h pg-rw -U app -d app -c "SELECT * FROM memo;"
 ```
 ✅ 데이터 그대로. 새 Primary에 쓰기도 된다.
@@ -212,7 +213,7 @@ kubectl run psql -n db --image=postgres:17-alpine --rm -it --restart=Never --env
 ---
 
 ## Step 6. (보너스) 인스턴스 수 바꾸기
-```powershell
+```bash
 kubectl patch cluster pg -n db --type=merge -p '{"spec":{"instances":2}}'
 kubectl get pods,pvc -n db -L cnpg.io/instanceRole -w
 ```
@@ -236,18 +237,18 @@ CNPG는 전용 kubectl 플러그인을 제공한다. `kubectl cnpg status pg -n 
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f cluster.yaml          # Operator가 파드, PVC, Service, Secret을 같이 정리한다
 kubectl get pvc -n db
 kubectl get pv
 
 helm uninstall cnpg -n cnpg-system
 kubectl delete ns cnpg-system
-kubectl get crd | Select-String cnpg    # ⚠️ CRD는 남는다
+kubectl get crd | grep cnpg    # ⚠️ CRD는 남는다
 ```
 > 💡 Helm은 기본으로 **CRD를 지우지 않는다.** CRD를 지우면 그 종류의 리소스가 클러스터 전체에서 전부 지워지기 때문에 안전을 위한 동작이다. 완전히 지우려면:
-> ```powershell
-> kubectl get crd -o name | Select-String cnpg.io | ForEach-Object { kubectl delete $_ }
+> ```bash
+> kubectl get crd -o name | grep cnpg.io | xargs -r kubectl delete
 > ```
 
 ---

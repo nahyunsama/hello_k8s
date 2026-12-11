@@ -23,7 +23,7 @@
 
 ## Step 1. 실습 ① drift: 손으로 바꾸면? (자동 Sync 켜기 전)
 
-```powershell
+```bash
 kubectl scale deploy podinfo -n gitops --replicas=5
 kubectl get application first-app -n argocd
 ```
@@ -36,9 +36,9 @@ kubectl get application first-app -n argocd
 ## Step 2. 자동 Sync + self-heal + prune 켜기
 
 `application.yaml`은 02-first-app 폴더에 있다. 이번 실습용으로 복사해서 고친다.
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\04_gitops\03-auto-sync
-Copy-Item ..\02-first-app\application.yaml .
+```bash
+cd ~/program/hello_k8s/04_gitops/03-auto-sync
+cp ../02-first-app/application.yaml .
 ```
 📄 `application.yaml`의 `spec:` 맨 아래에 추가:
 ```yaml
@@ -49,7 +49,7 @@ Copy-Item ..\02-first-app\application.yaml .
     syncOptions:
       - CreateNamespace=true
 ```
-```powershell
+```bash
 kubectl apply -f application.yaml
 kubectl get deploy podinfo -n gitops -w
 ```
@@ -62,11 +62,11 @@ kubectl get deploy podinfo -n gitops -w
 ## Step 3. 실습 ② self-heal: 손으로 바꿔도 소용없다
 
 **터미널 A**
-```powershell
+```bash
 kubectl get deploy podinfo -n gitops -w
 ```
 **터미널 B**
-```powershell
+```bash
 kubectl scale deploy podinfo -n gitops --replicas=5
 kubectl set env deploy/podinfo -n gitops PODINFO_UI_MESSAGE="hacked!"
 ```
@@ -84,8 +84,8 @@ kubectl set env deploy/podinfo -n gitops PODINFO_UI_MESSAGE="hacked!"
 - 메시지 → `"deployed by Argo CD v3 (auto)"`
 - `replicas: 3` → `replicas: 2`
 
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s
+```bash
+cd ~/program/hello_k8s
 git add 04_gitops
 git commit -m "gitops: v3 auto sync"
 git push
@@ -93,7 +93,7 @@ git push
 Argo CD UI에서 REFRESH (또는 최대 3분 대기)
 
 ✅ **SYNC 버튼 없이** 자동으로 반영된다. 파드가 2개가 되고 메시지가 v3로 바뀐다.
-```powershell
+```bash
 kubectl get pods -n gitops
 kubectl port-forward svc/podinfo 8080:80 -n gitops
 ```
@@ -103,7 +103,7 @@ kubectl port-forward svc/podinfo 8080:80 -n gitops
 ## Step 5. 실습 ④ prune: Git에서 지우면?
 
 ### 5-1. 리소스 추가
-📄 `..\02-first-app\manifests\configmap.yaml`
+📄 `../02-first-app/manifests/configmap.yaml`
 ```yaml
 apiVersion: v1
 kind: ConfigMap
@@ -114,34 +114,34 @@ data:
   hello: world
 ```
 commit → push → REFRESH
-```powershell
+```bash
 kubectl get cm -n gitops
 ```
 ✅ `extra-config`가 생겼다.
 
 ### 5-2. Git에서 삭제
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s
+```bash
+cd ~/program/hello_k8s
 git rm 04_gitops/02-first-app/manifests/configmap.yaml
 git commit -m "gitops: remove extra config"
 git push
 ```
 REFRESH 후:
-```powershell
+```bash
 kubectl get cm -n gitops
 ```
 ✅ `extra-config`가 **클러스터에서도 사라졌다.** `prune: true` 덕분이다.
 
 ### 5-3. ❓ Git에 없는 걸 클러스터에 직접 만들면?
-```powershell
+```bash
 kubectl create configmap manual-config -n gitops --from-literal=a=b
 ```
 30초쯤 기다린 뒤:
-```powershell
+```bash
 kubectl get cm -n gitops
 ```
 ✅ **그대로 남아 있다.** prune은 **Argo CD가 관리하던(Git에 있었던)** 리소스만 지운다. Argo CD가 모르는 리소스는 건드리지 않는다. UI에서 Application 화면에도 안 보인다.
-```powershell
+```bash
 kubectl delete cm manual-config -n gitops
 ```
 
@@ -150,17 +150,17 @@ kubectl delete cm manual-config -n gitops
 ## Step 6. 실습 ⑤ git revert로 롤백 ⭐
 
 v3에서 문제가 생겼다고 하자. **v2로 되돌리기**:
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s
+```bash
+cd ~/program/hello_k8s
 git log --oneline -5
 ```
 `gitops: v3 auto sync` 커밋의 해시를 찾아서:
-```powershell
+```bash
 git revert <v3 커밋 해시>
 git push
 ```
 REFRESH 후:
-```powershell
+```bash
 kubectl get pods -n gitops
 kubectl get deploy podinfo -n gitops -o jsonpath='{.spec.template.spec.containers[0].env}'
 ```
@@ -180,7 +180,7 @@ kubectl get deploy podinfo -n gitops -o jsonpath='{.spec.template.spec.container
 
 ## Step 7. Application을 지우면 앱은? (finalizer)
 
-```powershell
+```bash
 kubectl delete application first-app -n argocd
 kubectl get all -n gitops
 ```
@@ -196,7 +196,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io    # Application을 지울 때 리소스도 같이 지운다
 ```
-```powershell
+```bash
 kubectl apply -f application.yaml               # finalizer 추가해서 다시 등록 (기존 리소스를 다시 관리하게 된다)
 kubectl get application first-app -n argocd -w  # Synced, Healthy 확인 후 Ctrl+C
 kubectl delete application first-app -n argocd

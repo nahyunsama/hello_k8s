@@ -23,7 +23,7 @@
 | 03 | [03-cloudnativepg](03-cloudnativepg/guideline.md) | Operator로 Primary 1 + Replica 2 클러스터, 자동 failover | ⬜ |
 
 ## 필요한 것
-```powershell
+```bash
 minikube addons enable volumesnapshots
 minikube addons enable csi-hostpath-driver
 kubectl get sc                        # csi-hostpath-sc 확인

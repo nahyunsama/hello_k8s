@@ -25,12 +25,15 @@ ClusterIP     =                           ClusterIP
 ```
 LoadBalancer를 만들면 NodePort와 ClusterIP도 자동으로 생긴다. 외부 LB가 노드들의 NodePort로 트래픽을 보내는 구조다.
 
-### ⚠️ 이 환경(Windows + Docker 드라이버)의 특이점
-minikube 노드들은 Docker 내부 네트워크(`192.168.49.x`)에 있다. **Windows에서 이 IP로 바로 접속할 수 없다.** 그래서:
-- NodePort: `minikube service` 명령이 Windows와 노드 사이에 터널을 열어준다.
-- LoadBalancer: `minikube tunnel`이 외부 LB 흉내를 내준다.
+### ⚠️ 이 환경(Linux + Docker 드라이버)의 특징
+minikube 노드들은 Docker 브리지 네트워크(`minikube`, `192.168.49.x`)에 컨테이너로 떠 있다. 리눅스에서는 이 브리지가 **호스트에 바로 붙어 있어서** 노드 IP로 바로 접속된다. 그래서:
+- NodePort: 호스트에서 `curl http://192.168.49.x:30080`으로 바로 접속된다. (Windows/macOS의 Docker 드라이버는 이게 안 돼서 `minikube service` 터널이 필요하다.)
+- LoadBalancer: 외부 LB를 만들어 줄 주체가 없으니 `minikube tunnel`이 LB 흉내를 내준다.
 
-리눅스에서 VM 드라이버를 쓰거나 실제 클러스터라면 노드 IP로 바로 접속된다.
+```bash
+minikube ip                      # control-plane 노드 IP (192.168.49.2)
+kubectl get nodes -o wide        # INTERNAL-IP 열에서 노드 3개의 IP 확인
+```
 
 ---
 
@@ -48,12 +51,12 @@ minikube 노드들은 Docker 내부 네트워크(`192.168.49.x`)에 있다. **Wi
 ```
 
 ### 파일 복사
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
-kubectl delete -f 04-config-secret\ --ignore-not-found
+```bash
+cd ~/program/hello_k8s/00_podinfo
+kubectl delete -f 04-config-secret/ --ignore-not-found
 cd 05-service-types
-Copy-Item ..\02-probes\deployment.yaml .
-Copy-Item ..\02-probes\service.yaml .
+cp ../02-probes/deployment.yaml .
+cp ../02-probes/service.yaml .
 kubectl apply -f .
 kubectl rollout status deploy/podinfo -n lab
 ```
@@ -83,7 +86,7 @@ spec:
       nodePort: 30080        # 노드에서 열릴 포트 (생략하면 30000~32767 중 자동 배정)
 ```
 
-```powershell
+```bash
 kubectl apply -f service-nodeport.yaml
 kubectl get svc -n lab
 ```
@@ -96,37 +99,35 @@ podinfo-nodeport   NodePort    10.y.y.y        <none>        80:30080/TCP
 🔍 NodePort인데도 **CLUSTER-IP가 있다.** 포함 관계 그대로다.
 
 ### 2-1. "클러스터 밖" 클라이언트 준비
-Windows에서는 노드 IP(`192.168.49.x`)로 바로 못 들어간다. 대신 **minikube 노드들과 같은 Docker 네트워크에 curl 컨테이너를 하나 붙여서** 외부 클라이언트로 쓴다. 이 컨테이너는 K8s 노드도 파드도 아닌, 같은 네트워크의 **다른 컴퓨터**인 셈이다.
-```powershell
-docker network ls | Select-String minikube       # minikube 네트워크 확인
+리눅스 호스트(내 PC)는 K8s 노드도 파드도 아니면서 노드 IP(`192.168.49.x`)로 바로 접속할 수 있다. 즉 **호스트의 터미널이 그대로 "클러스터 밖" 클라이언트**다.
+```bash
+docker network ls | grep minikube                 # minikube 브리지 네트워크 확인
+ip route | grep 192.168.49                        # 호스트에서 이 대역으로 가는 경로가 있다
 ```
-자주 쓰니 함수로 만들어 두자.
-```powershell
-function Invoke-External($url) { docker run --rm --network minikube curlimages/curl:8.10.1 -s -m 3 $url }
-```
+> 💡 요청이 응답 없이 멈출 때를 대비해 `curl`에는 항상 `-m 3`(3초 타임아웃)을 붙이자.
 
 ### 2-2. 노드 3개로 접속해 보기
-```powershell
-Invoke-External http://192.168.49.2:30080 | Select-String hostname
-Invoke-External http://192.168.49.3:30080 | Select-String hostname
-Invoke-External http://192.168.49.4:30080 | Select-String hostname
+```bash
+curl -s -m 3 http://192.168.49.2:30080 | grep hostname
+curl -s -m 3 http://192.168.49.3:30080 | grep hostname
+curl -s -m 3 http://192.168.49.4:30080 | grep hostname
 ```
 ✅ **노드 3개 모두** 30080 포트로 응답한다.
 > 💡 Service를 만든 **직후 몇 초 동안**은 일부 노드가 응답하지 않을 수 있다. 노드마다 kube-proxy가 iptables 규칙을 쓰는 데 시간이 조금 걸린다.
 
 ### 2-3. 파드가 없는 노드로 접속하면? ⭐
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=1
 kubectl get pods -n lab -o wide          # 파드가 어느 노드에 있는지 확인
 ```
 파드가 **없는** 노드의 IP로 접속해 보자.
-```powershell
-Invoke-External http://<파드가없는노드IP>:30080 | Select-String hostname
+```bash
+curl -s -m 3 http://<파드가없는노드IP>:30080 | grep hostname
 ```
 ❓ 응답이 올까?
 
 ✅ 온다. NodePort는 **모든 노드**에 열리고, 파드가 없는 노드는 iptables 규칙으로 **파드가 있는 노드로 다시 전달**한다. 01에서 본 Service iptables 규칙에 NodePort 규칙이 하나 더 붙는 것이다.
-```powershell
+```bash
 minikube ssh -n minikube-m02 -- "sudo iptables -t nat -S KUBE-NODEPORTS"
 ```
 
@@ -135,15 +136,15 @@ minikube ssh -n minikube-m02 -- "sudo iptables -t nat -S KUBE-NODEPORTS"
 ```yaml
   externalTrafficPolicy: Local
 ```
-```powershell
+```bash
 kubectl apply -f service-nodeport.yaml
-Invoke-External http://192.168.49.2:30080 | Select-String hostname
-Invoke-External http://192.168.49.3:30080 | Select-String hostname
-Invoke-External http://192.168.49.4:30080 | Select-String hostname
+curl -s -m 3 http://192.168.49.2:30080 | grep hostname
+curl -s -m 3 http://192.168.49.3:30080 | grep hostname
+curl -s -m 3 http://192.168.49.4:30080 | grep hostname
 ```
 ✅ 이제 **파드가 있는 노드만** 응답하고, 없는 노드는 아무 응답이 없다(타임아웃).
 
-> ⚠️ **왜 외부 클라이언트(docker 컨테이너)로 테스트할까?** `minikube ssh`로 노드 안에서 curl하거나 파드 안에서 curl하면, 그 요청은 "클러스터 내부에서 온 트래픽"으로 취급된다. 그러면 `Local`이어도 kube-proxy가 다른 노드의 파드로 보내줘서 차이가 안 보인다. `Local`은 **진짜 외부에서 들어온 트래픽**에만 적용된다.
+> ⚠️ **왜 호스트(클러스터 밖)에서 테스트할까?** `minikube ssh`로 노드 안에서 curl하거나 파드 안에서 curl하면, 그 요청은 "클러스터 내부에서 온 트래픽"으로 취급된다. 그러면 `Local`이어도 kube-proxy가 다른 노드의 파드로 보내줘서 차이가 안 보인다. `Local`은 **진짜 외부에서 들어온 트래픽**에만 적용된다.
 
 | | `Cluster` (기본) | `Local` |
 |---|---|---|
@@ -154,23 +155,23 @@ Invoke-External http://192.168.49.4:30080 | Select-String hostname
 실무에서 "앱 로그에 진짜 클라이언트 IP가 찍혀야 한다"면 `Local`을 쓴다. 대신 LB가 파드 있는 노드로만 보내도록 헬스체크가 필요하다.
 
 원복:
-```powershell
+```bash
 # service-nodeport.yaml에서 externalTrafficPolicy 줄 삭제
 kubectl apply -f service-nodeport.yaml
 kubectl scale deploy podinfo -n lab --replicas=3
 ```
 
-### 2-5. Windows 브라우저로 접속
-```powershell
+### 2-5. 브라우저로 접속
+```bash
 minikube service podinfo-nodeport -n lab --url
 ```
-✅ `http://127.0.0.1:<임의포트>` 같은 주소가 출력된다. 이 터미널을 **켜둔 채로** 브라우저에서 접속한다. 종료는 `Ctrl+C`.
+✅ 리눅스 + Docker 드라이버에서는 터널 없이 `http://192.168.49.2:30080` 같은 **노드 IP 주소가 바로** 출력된다. 브라우저에서 http://192.168.49.2:30080 으로 접속하면 된다. (`minikube service podinfo-nodeport -n lab`처럼 `--url` 없이 실행하면 브라우저를 열어준다.)
 
-🔍 port-forward와 다른 점: 이 터널은 **NodePort로 들어가서 Service 로드밸런싱을 탄다.** 브라우저 대신 PowerShell에서 여러 번 요청해 보면 hostname이 바뀐다.
-```powershell
-1..6 | ForEach-Object { (curl.exe -s http://127.0.0.1:<포트>/ | ConvertFrom-Json).hostname }
+🔍 port-forward와 다른 점: port-forward는 파드 하나에 붙지만, 이 주소는 **NodePort로 들어가서 Service 로드밸런싱을 탄다.** 터미널에서 여러 번 요청해 보면 hostname이 바뀐다.
+```bash
+for i in $(seq 1 6); do curl -s -m 3 http://192.168.49.2:30080/ | jq -r .hostname; done
 ```
-> ⚠️ PowerShell 5.1에서 `curl`은 `Invoke-WebRequest`의 별칭이다. 진짜 curl을 쓰려면 **`curl.exe`**라고 써야 한다.
+> 💡 `jq`가 없다면 `sudo dnf install jq`(Fedora) / `sudo apt install jq`(Ubuntu)로 설치하거나, `| grep hostname`으로 대신한다.
 
 ---
 
@@ -193,7 +194,7 @@ spec:
       targetPort: http
 ```
 
-```powershell
+```bash
 kubectl apply -f service-lb.yaml
 kubectl get svc podinfo-lb -n lab
 ```
@@ -207,19 +208,22 @@ podinfo-lb   LoadBalancer   10.z.z.z     <pending>     8080:3xxxx/TCP
 - PORT에 `8080:3xxxx`가 있다. **NodePort가 자동으로 생겼다.**
 
 ### 3-1. `minikube tunnel`로 LB 흉내 내기
-**새 터미널**을 열고 실행한 뒤 켜둔다. (관리자 권한이나 비밀번호를 물어볼 수 있다.)
-```powershell
+**새 터미널**을 열고 실행한 뒤 켜둔다. 호스트에 라우팅 규칙을 추가해야 해서 **sudo 비밀번호**를 물어볼 수 있다.
+```bash
 minikube tunnel
 ```
 원래 터미널에서:
-```powershell
+```bash
 kubectl get svc podinfo-lb -n lab -w
 ```
-✅ `EXTERNAL-IP`가 `127.0.0.1`로 채워진다. 터널 터미널에는 `Starting tunnel for service podinfo-lb.`가 찍힌다.
-```powershell
-curl.exe -s http://127.0.0.1:8080/
+✅ `EXTERNAL-IP`가 채워진다. 리눅스에서는 보통 **Service의 CLUSTER-IP와 같은 `10.x.x.x` 주소**가 들어간다. `minikube tunnel`이 호스트에 "Service 대역(`10.96.0.0/12`)은 minikube 노드(`192.168.49.2`)로 보내라"는 경로를 추가해 주기 때문이다. (Windows/macOS에서는 `127.0.0.1`로 채워진다.)
+```bash
+ip route | grep 10.96                        # 터널이 추가한 경로 확인
+LB_IP=$(kubectl get svc podinfo-lb -n lab -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+echo $LB_IP
+curl -s -m 3 http://$LB_IP:8080/
 ```
-브라우저에서 http://127.0.0.1:8080 으로도 접속해 보자.
+브라우저에서 `http://<EXTERNAL-IP>:8080` 으로도 접속해 보자.
 
 터널 터미널에서 `Ctrl+C`로 끄면 다시 `<pending>`으로 돌아간다.
 
@@ -246,14 +250,14 @@ spec:
       targetPort: http
 ```
 
-```powershell
+```bash
 kubectl apply -f service-headless.yaml
 kubectl get svc -n lab
 ```
 ✅ `podinfo-headless`의 CLUSTER-IP가 `None`이다.
 
 ### DNS 비교
-```powershell
+```bash
 kubectl run dns -n lab --image=busybox:1.36 --rm -it --restart=Never -- sh
 ```
 busybox 안에서:
@@ -281,7 +285,7 @@ Address: 10.244.2.7
 
 ## Step 5. 전체 비교
 
-```powershell
+```bash
 kubectl get svc -n lab -o wide
 kubectl get endpointslices -n lab
 ```
@@ -305,14 +309,14 @@ Service가 4개인데 **엔드포인트(파드 IP)는 전부 같다.** Service�
 | `provided port is already allocated` | 다른 Service가 같은 `nodePort`를 사용 중 |
 | `nodePort: Invalid value` | 30000~32767 범위를 벗어남 |
 | `EXTERNAL-IP`가 계속 `<pending>` | `minikube tunnel` 실행 중인지 확인 |
-| Windows에서 `192.168.49.x:30080` 접속 안 됨 | Docker 드라이버 특성. `minikube service --url` 사용 |
-| PowerShell `curl`이 이상한 출력을 냄 | `curl.exe`로 실행 |
-| `port-forward`가 `address already in use`로 실패 | 터널을 터미널 창 닫기나 강제 종료로 끄면 **ssh 자식 프로세스가 남아** 포트를 계속 잡고 있을 수 있다. `netstat -ano \| Select-String ":8080 "`로 PID를 찾아 `Get-Process -Id <PID>` 확인 → `ssh`면 종료. 터널은 항상 `Ctrl+C`로 끄자 |
+| `192.168.49.x:30080` 접속이 멈춤(타임아웃) | `externalTrafficPolicy: Local`이고 그 노드에 파드가 없음. 또는 Service를 막 만들어서 iptables 규칙이 아직 안 써짐 |
+| `minikube tunnel`이 `sudo` 비밀번호를 물어봄 | 호스트 라우팅 테이블을 바꾸느라 필요하다. 비밀번호를 입력하고 터미널을 켜둔다 |
+| `port-forward`가 `address already in use`로 실패 | 이전 port-forward나 터널이 포트를 잡고 있다. `ss -ltnp \| grep ':8080 '`로 PID를 찾아 `kill <PID>`. 터널과 port-forward는 항상 `Ctrl+C`로 끄자 |
 
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f .
 ```
 `minikube tunnel` 터미널도 `Ctrl+C`로 종료한다.
@@ -324,7 +328,7 @@ kubectl delete -f .
 - [x] 노드 3개 모두 30080으로 응답하는 것 확인
 - [x] 파드가 없는 노드로도 접속되는 것 확인, `KUBE-NODEPORTS` 규칙 보기
 - [x] (보너스) `externalTrafficPolicy: Local`과 비교
-- [x] `minikube service --url`로 Windows에서 접속, hostname이 바뀌는 것 확인
+- [x] 노드 IP(`minikube service --url`)로 브라우저 접속, hostname이 바뀌는 것 확인
 - [x] LoadBalancer `<pending>` 확인 → `minikube tunnel`로 EXTERNAL-IP 받기
 - [x] Headless Service로 nslookup 결과 비교
 

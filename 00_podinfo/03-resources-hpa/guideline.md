@@ -46,12 +46,12 @@ requests/limits 설정 방식에 따라 K8s가 파드에 등급을 매긴다. �
 ## Step 1. 준비
 
 ### metrics-server 켜기 (HPA와 `kubectl top`에 필요)
-```powershell
+```bash
 minikube addons enable metrics-server
 kubectl get pods -n kube-system -l k8s-app=metrics-server   # Running 확인
 ```
 켠 직후에는 1~2분 정도 지나야 수치가 나온다.
-```powershell
+```bash
 kubectl top nodes
 ```
 ✅ 노드 3개의 CPU와 메모리 사용량이 보이면 준비 완료. `error: Metrics API not available`이 나오면 조금 더 기다린다.
@@ -68,16 +68,16 @@ kubectl top nodes
 ```
 
 ### 02 파일 복사
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
-kubectl delete -f 02-probes\ --ignore-not-found
+```bash
+cd ~/program/hello_k8s/00_podinfo
+kubectl delete -f 02-probes/ --ignore-not-found
 cd 03-resources-hpa
-Copy-Item ..\02-probes\deployment.yaml .
-Copy-Item ..\02-probes\service.yaml .
+cp ../02-probes/deployment.yaml .
+cp ../02-probes/service.yaml .
 ```
 > ⚠️ 02의 Step 6에서 넣은 `command: ["sh", "-c", ... sleep 30 ...]` 줄이 남아 있다면 지운다. startupProbe는 남겨둬도 된다.
 
-```powershell
+```bash
 kubectl apply -f .
 kubectl rollout status deploy/podinfo -n lab
 ```
@@ -86,7 +86,7 @@ kubectl rollout status deploy/podinfo -n lab
 
 ## Step 2. 현재 상태 관찰
 
-```powershell
+```bash
 kubectl top pods -n lab
 kubectl describe node minikube-m02
 ```
@@ -103,7 +103,7 @@ Allocated resources:
 - `describe node`의 Requests는 **예약량의 합계**다. 스케줄러는 실제 사용량이 아니라 이 값을 보고 배치한다.
 
 QoS 클래스도 확인해 보자.
-```powershell
+```bash
 kubectl get pods -n lab -o custom-columns=NAME:.metadata.name,QOS:.status.qosClass
 ```
 ❓ podinfo는 `requests ≠ limits`이니 어떤 클래스일까? 예상해 보고 확인하자.
@@ -136,7 +136,7 @@ spec:
       args: ["--vm", "1", "--vm-bytes", "250M", "--vm-hang", "1"]   # 250M을 쓰려고 시도
 ```
 
-```powershell
+```bash
 kubectl apply -f memory-hog.yaml
 kubectl get pod memory-hog -n lab -w
 ```
@@ -148,7 +148,7 @@ memory-hog   0/1   OOMKilled           1
 memory-hog   0/1   CrashLoopBackOff    1
 ```
 원인 확인:
-```powershell
+```bash
 kubectl describe pod memory-hog -n lab
 ```
 `Last State` 부분:
@@ -163,7 +163,7 @@ Last State:     Terminated
 - 실무에서 `Exit Code: 137`이나 `OOMKilled`가 보이면 → 메모리 limit이 너무 작거나 메모리 누수다.
 - Java처럼 힙 크기를 따로 설정하는 앱은 **힙 설정 < 컨테이너 메모리 limit**이 되도록 맞춰야 한다.
 
-```powershell
+```bash
 kubectl delete -f memory-hog.yaml
 ```
 
@@ -191,12 +191,12 @@ spec:
       args: ["--cpu", "2"]       # 2코어를 꽉 채우려고 시도
 ```
 
-```powershell
+```bash
 kubectl apply -f cpu-hog.yaml
 kubectl get pod cpu-hog -n lab          # Running, RESTARTS 0
 ```
 1분 정도 기다린 뒤:
-```powershell
+```bash
 kubectl top pod cpu-hog -n lab
 ```
 ✅ 2코어(2000m)를 쓰려고 해도 **약 200m 근처에서 멈춘다.** 파드는 죽지 않는다.
@@ -206,7 +206,7 @@ kubectl top pod cpu-hog -n lab
 - 그래서 CPU limit을 너무 낮게 잡으면 앱이 **죽지는 않는데 이유 없이 느려진다.** 원인 찾기가 더 어렵다.
 - 그래서 실무에서는 "CPU는 requests만 걸고 limit은 안 건다"는 운영 방식도 많이 쓴다. 정답은 없고, 팀 정책에 따라 다르다.
 
-```powershell
+```bash
 kubectl delete -f cpu-hog.yaml
 ```
 
@@ -216,12 +216,12 @@ kubectl delete -f cpu-hog.yaml
 
 requests는 **스케줄링 기준**이라고 했다. 노드에 없는 만큼을 요구하면 어떻게 될까?
 
-```powershell
+```bash
 kubectl get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.cpu,MEM:.status.allocatable.memory
 ```
 노드의 할당 가능한 CPU 수를 확인한 다음, `deployment.yaml`의 CPU requests를 **노드 CPU보다 크게** 바꿔본다.
 
-> 💡 이 환경(WSL2 + Docker)에서는 노드마다 **PC의 CPU 전체(예: 22코어)** 가 보인다. minikube 노드가 PC 자원을 나눠 쓰는 구조라서 그렇다. 그래서 넉넉하게 100코어를 요구해 보자.
+> 💡 이 환경(Linux + Docker 드라이버)에서는 노드마다 **PC의 CPU 전체(예: 12코어, `nproc`로 확인)** 가 보인다. minikube 노드가 PC 자원을 나눠 쓰는 Docker 컨테이너라서 그렇다. 그래서 넉넉하게 100코어를 요구해 보자.
 
 ```yaml
             requests:
@@ -231,7 +231,7 @@ kubectl get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.
               cpu: "100"      # ← limits도 requests 이상이어야 한다
               memory: 128Mi
 ```
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl get pods -n lab
 kubectl describe pod <Pending인파드> -n lab
@@ -243,7 +243,7 @@ kubectl describe pod <Pending인파드> -n lab
 🔍 실제 CPU 사용량은 거의 0인데도, **요구량**이 노드 용량을 넘으면 아무 데도 배치되지 않는다. 롤링 업데이트도 멈추고 옛 파드 3개는 계속 서비스한다. 02에서 배운 것과 같은 원리다.
 
 원복:
-```powershell
+```bash
 # deployment.yaml을 다시 cpu: 50m / 200m으로 되돌린 뒤
 kubectl apply -f deployment.yaml
 kubectl rollout status deploy/podinfo -n lab
@@ -301,7 +301,7 @@ spec:
           averageUtilization: 50   # 파드 평균 CPU 사용률 50% 유지가 목표
 ```
 
-```powershell
+```bash
 kubectl apply -f deployment.yaml -f hpa.yaml   # 폴더 전체(-f .)를 쓰면 memory-hog, cpu-hog도 다시 뜬다
 kubectl get hpa -n lab
 ```
@@ -315,15 +315,15 @@ podinfo   Deployment/podinfo   cpu: 4%/50%   2         8         3
 ### 6-3. 부하 주기
 
 **터미널 A**: HPA 관찰
-```powershell
+```bash
 kubectl get hpa -n lab -w
 ```
 **터미널 B**: 파드 관찰
-```powershell
+```bash
 kubectl get pods -n lab -w
 ```
 **터미널 C**: 부하 발생기 띄우기 (podinfo에 쉬지 않고 요청을 보내는 파드)
-```powershell
+```bash
 kubectl create deployment load -n lab --image=busybox:1.36 --replicas=2 -- sh -c "while true; do wget -q -O- http://podinfo > /dev/null; done"
 ```
 
@@ -334,25 +334,25 @@ podinfo   Deployment/podinfo   cpu: 255%/50%   2   8   6
 podinfo   Deployment/podinfo   cpu: 255%/50%   2   8   8
 ```
 안 늘어나면 부하를 더 준다.
-```powershell
+```bash
 kubectl scale deploy load -n lab --replicas=5
 ```
 
 어떤 노드에 퍼졌는지도 보자.
-```powershell
+```bash
 kubectl get pods -n lab -l app=podinfo -o wide
 kubectl top pods -n lab
 ```
 
 ### 6-4. 부하 멈추기 → 축소
-```powershell
+```bash
 kubectl delete deploy load -n lab
 ```
 ✅ 사용률은 바로 떨어지지만 **파드 수는 약 5분 동안 그대로**다. 그 뒤에 `minReplicas`(2)까지 줄어든다.
 
 🔍 **왜 바로 안 줄어들까?** 부하가 잠깐 끊겼다가 다시 오는 상황(flapping)에 대비해서, 줄이는 쪽은 기본으로 **5분 동안 지켜본 뒤** 결정한다(scale-down stabilization window). 늘리는 쪽은 바로 반응한다.
 
-```powershell
+```bash
 kubectl describe hpa podinfo -n lab   # Events에서 확장/축소 기록 확인
 ```
 
@@ -381,7 +381,7 @@ kubectl describe hpa podinfo -n lab   # Events에서 확장/축소 기록 확인
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete deploy load -n lab --ignore-not-found
 kubectl delete -f . --ignore-not-found
 ```

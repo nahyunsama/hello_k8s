@@ -39,12 +39,12 @@
 
 ### 파일 복사
 03의 deployment에는 `replicas`가 없다(HPA용). 이번 실습은 HPA가 필요 없으니 **02의 파일을 복사**한다.
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
-kubectl delete -f 03-resources-hpa\ --ignore-not-found
+```bash
+cd ~/program/hello_k8s/00_podinfo
+kubectl delete -f 03-resources-hpa/ --ignore-not-found
 cd 04-config-secret
-Copy-Item ..\02-probes\deployment.yaml .
-Copy-Item ..\02-probes\service.yaml .
+cp ../02-probes/deployment.yaml .
+cp ../02-probes/service.yaml .
 ```
 > ⚠️ 02에서 넣은 `command: ["sh", "-c", ... sleep 30 ...]` 줄이 남아 있다면 지운다.
 
@@ -107,24 +107,24 @@ data:
 ```
 
 ### 적용 & 확인
-```powershell
+```bash
 kubectl apply -f .
 kubectl rollout status deploy/podinfo -n lab
 ```
 > ⚠️ ConfigMap보다 Deployment가 먼저 만들어지면 파드가 잠깐 `CreateContainerConfigError`가 될 수 있다. ConfigMap이 생기면 저절로 복구된다.
 
 환경 변수 확인 (`exec deploy/...`는 파드 하나를 골라서 실행해 준다):
-```powershell
-kubectl exec deploy/podinfo -n lab -- env | Select-String PODINFO
+```bash
+kubectl exec deploy/podinfo -n lab -- env | grep PODINFO
 ```
 🔍 내가 넣지 않은 `PODINFO_SERVICE_HOST`, `PODINFO_PORT=tcp://10.x.x.x:80` 같은 값도 보인다. K8s는 **같은 네임스페이스의 Service 정보를 환경 변수로 자동으로 넣어준다.** DNS가 없던 시절의 방식이다. Service 이름이 `podinfo`라서 접두사가 겹쳐 보이는 것이다. 지금은 보통 DNS(`podinfo.lab.svc.cluster.local`)를 쓴다. 파드 spec에 `enableServiceLinks: false`를 주면 끌 수 있다.
 파일 확인:
-```powershell
+```bash
 kubectl exec deploy/podinfo -n lab -- ls -la /podinfo/config
 kubectl exec deploy/podinfo -n lab -- cat /podinfo/config/app.yaml
 ```
 브라우저로 확인:
-```powershell
+```bash
 kubectl port-forward svc/podinfo 8080:80 -n lab
 ```
 ✅ http://localhost:8080 에서 **초록색 배경**과 "hello from configmap!"이 보인다.
@@ -181,23 +181,22 @@ stringData:                     # 평문으로 쓰면 K8s가 base64로 바꿔서
 ```
 
 ### 적용 & 확인
-```powershell
+```bash
 kubectl apply -f .
 kubectl rollout status deploy/podinfo -n lab
-kubectl exec deploy/podinfo -n lab -- env | Select-String DB_PASSWORD
+kubectl exec deploy/podinfo -n lab -- env | grep DB_PASSWORD
 kubectl exec deploy/podinfo -n lab -- ls /podinfo/secret
 kubectl exec deploy/podinfo -n lab -- cat /podinfo/secret/api-key.txt
 ```
 ✅ 환경 변수와 파일 양쪽에서 평문 값이 보인다. **컨테이너 안에서는 디코딩된 값**으로 들어간다.
 
 ### ⚠️ base64는 암호화가 아니다
-```powershell
+```bash
 kubectl get secret podinfo-secret -n lab -o yaml
 ```
 `data:` 아래 값이 알아보기 힘든 문자열로 보이지만, 그냥 base64 인코딩이다.
-```powershell
-$enc = kubectl get secret podinfo-secret -n lab -o jsonpath='{.data.DB_PASSWORD}'
-[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($enc))
+```bash
+kubectl get secret podinfo-secret -n lab -o jsonpath='{.data.DB_PASSWORD}' | base64 -d; echo
 ```
 ✅ 원래 비밀번호가 그대로 나온다.
 
@@ -221,19 +220,19 @@ $enc = kubectl get secret podinfo-secret -n lab -o jsonpath='{.data.DB_PASSWORD}
   app.yaml: |
     greeting: bonjour                   # ← 파일용
 ```
-```powershell
+```bash
 kubectl apply -f configmap.yaml
 kubectl get pods -n lab                  # 파드는 재시작되지 않는다
 ```
 
 ### 4-2. 환경 변수 확인
-```powershell
-kubectl exec deploy/podinfo -n lab -- env | Select-String PODINFO_UI_MESSAGE
+```bash
+kubectl exec deploy/podinfo -n lab -- env | grep PODINFO_UI_MESSAGE
 ```
 ❓ 결과가 바뀌었을까?
 
 ### 4-3. 파일 확인 (1분 정도 기다렸다가)
-```powershell
+```bash
 kubectl exec deploy/podinfo -n lab -- cat /podinfo/config/app.yaml
 ```
 ❓ 이건 바뀌었을까? 바로 안 바뀌면 30초~1분 뒤에 다시 해보자.
@@ -245,15 +244,15 @@ kubectl exec deploy/podinfo -n lab -- cat /podinfo/config/app.yaml
 > ⚠️ `subPath`로 파일 하나만 마운트한 경우에는 파일도 자동으로 바뀌지 않는다.
 
 ### 4-4. 환경 변수까지 반영하기: `rollout restart`
-```powershell
+```bash
 kubectl rollout restart deploy/podinfo -n lab
 kubectl rollout status deploy/podinfo -n lab
-kubectl exec deploy/podinfo -n lab -- env | Select-String PODINFO_UI_MESSAGE
+kubectl exec deploy/podinfo -n lab -- env | grep PODINFO_UI_MESSAGE
 ```
 ✅ 이제 "changed!"가 나온다. 브라우저에서도 확인해 보자. port-forward는 다시 실행해야 한다.
 
 🔍 **restart는 어떻게 동작할까?**
-```powershell
+```bash
 kubectl get deploy podinfo -n lab -o jsonpath='{.spec.template.metadata.annotations}'
 kubectl rollout history deploy/podinfo -n lab
 ```
@@ -266,7 +265,7 @@ ConfigMap을 바꿀 때마다 `rollout restart`를 잊지 않고 해야 한다�
 ---
 
 ## Step 5. (보너스) YAML 직접 안 쓰고 만들기
-```powershell
+```bash
 kubectl create configmap demo --from-literal=KEY1=value1 --from-file=..\namespace.yaml -n lab --dry-run=client -o yaml
 kubectl create secret generic demo-secret --from-literal=password=1234 -n lab --dry-run=client -o yaml
 ```
@@ -287,7 +286,7 @@ kubectl create secret generic demo-secret --from-literal=password=1234 -n lab --
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f .
 ```
 

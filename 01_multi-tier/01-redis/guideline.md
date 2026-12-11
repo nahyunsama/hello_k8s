@@ -46,8 +46,8 @@ kind: Namespace
 metadata:
   name: shop
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\01_multi-tier
+```bash
+cd ~/program/hello_k8s/01_multi-tier
 kubectl apply -f namespace.yaml
 cd 01-redis
 ```
@@ -165,7 +165,7 @@ spec:
 > 💡 02-probes에서는 `httpGet` probe만 써봤다. Redis는 HTTP 서버가 아니라서 **`tcpSocket`**(포트가 열려 있는지)으로 검사한다.
 
 ### 적용 & 확인
-```powershell
+```bash
 kubectl apply -f .
 kubectl rollout status deploy/redis -n shop
 kubectl get all,cm,secret -n shop
@@ -176,21 +176,21 @@ kubectl get all,cm,secret -n shop
 ## Step 5. 동작 확인
 
 ### 5-1. 설정이 들어갔는지
-```powershell
+```bash
 kubectl exec deploy/redis -n shop -- cat /etc/redis/redis.conf
 kubectl exec deploy/redis -n shop -- redis-cli --no-auth-warning -a redispass123 CONFIG GET maxmemory-policy
 ```
 ✅ `allkeys-lru`가 나온다.
 
 ### 5-2. 비밀번호가 걸렸는지
-```powershell
+```bash
 kubectl exec deploy/redis -n shop -- redis-cli PING
 kubectl exec deploy/redis -n shop -- redis-cli --no-auth-warning -a redispass123 PING
 ```
 ✅ 비밀번호 없이는 `NOAUTH Authentication required.`, 있으면 `PONG`.
 
 ### 5-3. 다른 파드에서 Service DNS로 접속
-```powershell
+```bash
 kubectl run redis-client -n shop --image=redis:7.4-alpine --rm -it --restart=Never -- sh
 ```
 클라이언트 파드 안에서:
@@ -205,7 +205,7 @@ exit
 
 ## Step 6. 실습: Redis 파드를 지우면 데이터는?
 
-```powershell
+```bash
 kubectl exec deploy/redis -n shop -- redis-cli --no-auth-warning -a redispass123 SET mykey "I will survive?"
 kubectl delete pod -n shop -l app=redis
 kubectl rollout status deploy/redis -n shop

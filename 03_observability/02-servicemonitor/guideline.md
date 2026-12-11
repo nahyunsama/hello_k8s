@@ -45,11 +45,11 @@ podinfo는 일부러 에러와 지연을 만드는 API도 있다.
     ├── service.yaml          ← 00_podinfo/02-probes 복사 후 라벨 추가
     └── servicemonitor.yaml   ← Step 3
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\03_observability\02-servicemonitor
+```bash
+cd ~/program/hello_k8s/03_observability/02-servicemonitor
 kubectl apply -f ..\..\00_podinfo\namespace.yaml
-Copy-Item ..\..\00_podinfo\02-probes\deployment.yaml .
-Copy-Item ..\..\00_podinfo\02-probes\service.yaml .
+cp ../../00_podinfo/02-probes/deployment.yaml .
+cp ../../00_podinfo/02-probes/service.yaml .
 ```
 > ⚠️ 00_podinfo/02-probes를 아직 안 했다면 파일이 없다. 그럴 때는 `01-basic-deploy`에서 복사해도 된다(probe만 없다).
 > ⚠️ 02-probes에서 넣은 `command: ["sh", "-c", ... sleep 30 ...]` 줄이 남아 있다면 지운다.
@@ -63,14 +63,14 @@ metadata:
   labels:                 # ← 추가
     app: podinfo
 ```
-```powershell
+```bash
 kubectl apply -f .
 kubectl rollout status deploy/podinfo -n lab
 ```
 
 ### /metrics 직접 보기
-```powershell
-kubectl exec deploy/podinfo -n lab -- wget -qO- localhost:9898/metrics | Select-String "^http_"
+```bash
+kubectl exec deploy/podinfo -n lab -- wget -qO- localhost:9898/metrics | grep "^http_"
 ```
 ✅ `http_requests_total{status="200"} ...` 같은 줄이 보인다. 이게 Prometheus가 긁어 갈 내용이다.
 
@@ -79,7 +79,7 @@ kubectl exec deploy/podinfo -n lab -- wget -qO- localhost:9898/metrics | Select-
 ## Step 2. 부하 발생기 띄우기
 
 그래프에 뭔가 보이려면 요청이 계속 들어와야 한다. 00_podinfo/03에서 썼던 부하 발생기를 조금 바꿔서 띄운다.
-```powershell
+```bash
 kubectl create deployment load -n lab --image=busybox:1.36 -- sh -c "while true; do wget -q -O- http://podinfo > /dev/null; sleep 0.2; done"
 ```
 
@@ -103,7 +103,7 @@ spec:
       path: /metrics
       interval: 15s         # 15초마다 수집
 ```
-```powershell
+```bash
 kubectl apply -f servicemonitor.yaml
 kubectl get servicemonitor -n lab
 ```
@@ -114,7 +114,7 @@ kubectl get servicemonitor -n lab
 ✅ **안 보인다.** 😱 만들었는데 무시당했다.
 
 ### 왜? Prometheus가 고르는 ServiceMonitor 조건 확인
-```powershell
+```bash
 kubectl get prometheus -n monitoring -o jsonpath='{.items[0].spec.serviceMonitorSelector}'
 ```
 ```json
@@ -131,7 +131,7 @@ metadata:
   labels:
     release: monitoring     # ← 추가
 ```
-```powershell
+```bash
 kubectl apply -f servicemonitor.yaml
 ```
 ✅ 약 1분 뒤 Targets에 **`serviceMonitor/lab/podinfo/0`** 이 나타나고, 파드 수만큼 `UP` 상태의 엔드포인트가 보인다.
@@ -169,7 +169,7 @@ sum by (status) (rate(http_requests_total{namespace="lab"}[1m]))
 
 ### 4-5. 에러 만들기 → 에러율
 **새 터미널**에서 500 에러를 만드는 부하를 추가한다.
-```powershell
+```bash
 kubectl create deployment load-error -n lab --image=busybox:1.36 -- sh -c "while true; do wget -q -O- http://podinfo/status/500 > /dev/null 2>&1; sleep 1; done"
 ```
 ```promql
@@ -181,7 +181,7 @@ sum(rate(http_requests_total{namespace="lab"}[1m]))
 
 ### 4-6. 응답 시간 (Histogram)
 **새 터미널**에서 느린 요청을 추가한다.
-```powershell
+```bash
 kubectl create deployment load-slow -n lab --image=busybox:1.36 -- sh -c "while true; do wget -q -O- http://podinfo/delay/1 > /dev/null; done"
 ```
 ```promql
@@ -249,7 +249,7 @@ data:
 
 ## Step 6. 실습: 파드를 늘리면 메트릭은?
 
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=5
 ```
 1분 뒤:
@@ -258,7 +258,7 @@ count(up{namespace="lab", job="podinfo"})
 sum by (pod) (rate(http_requests_total{namespace="lab"}[1m]))
 ```
 ✅ 수집 대상이 **자동으로 5개**가 된다. ServiceMonitor는 Service의 엔드포인트를 따라가기 때문에 파드가 늘거나 줄면 자동으로 반영된다. HPA로 파드가 바뀌어도 설정을 고칠 필요가 없다.
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=3
 ```
 
@@ -276,7 +276,7 @@ kubectl scale deploy podinfo -n lab --replicas=3
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete deploy load load-error load-slow -n lab --ignore-not-found
 ```
 podinfo와 ServiceMonitor는 **03에서 계속 쓴다.**

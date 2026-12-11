@@ -59,12 +59,12 @@
 ```
 
 ### 파일 복사
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
-kubectl delete -f 05-service-types\ --ignore-not-found
+```bash
+cd ~/program/hello_k8s/00_podinfo
+kubectl delete -f 05-service-types/ --ignore-not-found
 cd 06-scheduling
-Copy-Item ..\02-probes\deployment.yaml .
-Copy-Item ..\02-probes\service.yaml .
+cp ../02-probes/deployment.yaml .
+cp ../02-probes/service.yaml .
 kubectl apply -f .
 kubectl rollout status deploy/podinfo -n lab
 ```
@@ -72,19 +72,20 @@ kubectl rollout status deploy/podinfo -n lab
 
 ### 노드별 파드 개수를 세는 명령어
 이번 실습 내내 쓴다.
-```powershell
-kubectl get pods -n lab -l app=podinfo -o custom-columns=NODE:.spec.nodeName --no-headers | Group-Object | Select-Object Name, Count
+```bash
+kubectl get pods -n lab -l app=podinfo -o custom-columns=NODE:.spec.nodeName --no-headers | sort | uniq -c
 ```
-> 💡 자주 쓰니 함수로 만들어 두면 편하다. 이 PowerShell 창에서만 유효하다.
-> ```powershell
-> function Get-PodSpread { kubectl get pods -n lab -l app=podinfo -o custom-columns=NODE:.spec.nodeName --no-headers | Group-Object | Select-Object Name, Count }
-> Get-PodSpread
+> 💡 자주 쓰니 함수로 만들어 두면 편하다. 지금 열린 터미널에서만 유효하다. (계속 쓰고 싶으면 `~/.bashrc`에 추가)
+> ```bash
+> podspread() { kubectl get pods -n lab -l app=podinfo -o custom-columns=NODE:.spec.nodeName --no-headers | sort | uniq -c; }
+> podspread
 > ```
+> 출력은 `개수 노드이름` 형식이다. 예: `2 minikube-m02`
 
 ### 노드 정보 확인
-```powershell
+```bash
 kubectl get nodes --show-labels
-kubectl describe nodes | Select-String -Pattern "^Name:|Taints:"
+kubectl describe nodes | grep -E "^Name:|Taints:"
 ```
 🔍 노드마다 `kubernetes.io/hostname=<노드이름>` 라벨이 자동으로 붙어 있다. 이번 실습의 핵심 라벨이다.
 🔍 minikube의 control-plane 노드(`minikube`)에는 taint가 없어서 일반 파드도 올라간다. 실제 운영 클러스터는 보통 `node-role.kubernetes.io/control-plane:NoSchedule` taint로 막아둔다.
@@ -93,9 +94,9 @@ kubectl describe nodes | Select-String -Pattern "^Name:|Taints:"
 
 ## Step 2. 기본 동작 관찰
 
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=6
-Get-PodSpread
+podspread
 kubectl scale deploy podinfo -n lab --replicas=3
 ```
 🔍 아무 규칙이 없어도 스케줄러는 **기본적으로 어느 정도 분산**시킨다. 하지만 보장은 아니다. 노드 자원 상황에 따라 한쪽에 몰릴 수도 있다.
@@ -123,14 +124,14 @@ kubectl scale deploy podinfo -n lab --replicas=3
         - name: podinfo
 ```
 
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl rollout status deploy/podinfo -n lab --timeout=90s
 ```
 
 ### ❓ 롤아웃이 끝나지 않는다면?
 아마 이렇게 멈춰 있을 것이다.
-```powershell
+```bash
 kubectl get pods -n lab -o wide
 ```
 ```
@@ -139,7 +140,7 @@ podinfo-<옛해시>-aaaaa   1/1   Running   ...   minikube
 podinfo-<옛해시>-bbbbb   1/1   Running   ...   minikube-m02
 podinfo-<옛해시>-ccccc   1/1   Running   ...   minikube-m03
 ```
-```powershell
+```bash
 kubectl describe pod <Pending파드> -n lab
 ```
 ```
@@ -172,20 +173,20 @@ spec:
       maxUnavailable: 1        # 하나씩 먼저 지우고 새로 띄워라
   selector:
 ```
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl rollout status deploy/podinfo -n lab
-Get-PodSpread
+podspread
 ```
 ✅ 노드마다 정확히 1개씩.
 
 ### 3-1. 노드보다 많이 띄우면?
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=4
 kubectl get pods -n lab -o wide
 ```
 ✅ 4번째 파드는 `Pending`이다. `required`는 **절대 규칙**이다.
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=3
 ```
 
@@ -202,10 +203,10 @@ kubectl scale deploy podinfo -n lab --replicas=3
                     app: podinfo
                 topologyKey: kubernetes.io/hostname
 ```
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl scale deploy podinfo -n lab --replicas=5
-Get-PodSpread
+podspread
 ```
 ✅ 5개 모두 뜬다. 가능한 만큼 흩어지고, 남는 건 어딘가에 겹친다.
 
@@ -232,15 +233,15 @@ anti-affinity는 "겹치지 마"라서 **개수가 늘어나면 표현력이 부
               app: podinfo
       containers:
 ```
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl rollout status deploy/podinfo -n lab
 
 kubectl scale deploy podinfo -n lab --replicas=6
-Get-PodSpread          # 2 / 2 / 2
+podspread          # 2 / 2 / 2
 
 kubectl scale deploy podinfo -n lab --replicas=7
-Get-PodSpread          # 3 / 2 / 2
+podspread          # 3 / 2 / 2
 
 kubectl scale deploy podinfo -n lab --replicas=3
 ```
@@ -253,7 +254,7 @@ kubectl scale deploy podinfo -n lab --replicas=3
 ## Step 5. nodeSelector: "이 노드에만 가"
 
 ### 노드에 라벨 붙이기
-```powershell
+```bash
 kubectl label node minikube-m02 tier=backend
 kubectl get nodes -L tier                # tier 라벨을 열로 보기
 ```
@@ -265,25 +266,25 @@ kubectl get nodes -L tier                # tier 라벨을 열로 보기
         tier: backend
       containers:
 ```
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl rollout status deploy/podinfo -n lab
-Get-PodSpread
+podspread
 ```
 ✅ 3개 모두 `minikube-m02`에 있다.
 
 ### ❓ 라벨을 떼면 실행 중인 파드는 어떻게 될까?
-```powershell
+```bash
 kubectl label node minikube-m02 tier-          # 이름 뒤에 - 를 붙이면 삭제
 kubectl get pods -n lab -o wide
 ```
 ✅ **그대로 살아 있다.** `IgnoredDuringExecution`의 의미다. 하지만 새 파드는 갈 곳이 없다.
-```powershell
+```bash
 kubectl delete pod -n lab -l app=podinfo --wait=false
 kubectl get pods -n lab -o wide            # 새 파드들이 Pending
 ```
 다시 라벨을 붙이면 Pending이 풀린다.
-```powershell
+```bash
 kubectl label node minikube-m02 tier=backend
 kubectl get pods -n lab -o wide
 ```
@@ -303,7 +304,7 @@ nodeSelector로는 "A **또는** B", "이 라벨이 **없는** 노드" 같은 �
 
 ### 원복
 `nodeSelector` 블록을 지우고:
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl label node minikube-m02 tier-
 ```
@@ -315,19 +316,19 @@ kubectl label node minikube-m02 tier-
 nodeSelector는 **파드가 노드를 고르는 것**이고, taint는 **노드가 파드를 밀어내는 것**이다.
 
 ### 6-1. NoSchedule taint
-```powershell
+```bash
 kubectl taint node minikube-m03 dedicated=db:NoSchedule
-kubectl describe node minikube-m03 | Select-String Taints
+kubectl describe node minikube-m03 | grep Taints
 kubectl get pods -n lab -o wide
 ```
 ❓ m03에 이미 떠 있던 podinfo 파드는 어떻게 됐을까?
 
 ✅ **그대로 있다.** `NoSchedule`은 "**새로** 오지 마"일 뿐이다.
 
-```powershell
+```bash
 kubectl rollout restart deploy/podinfo -n lab
 kubectl rollout status deploy/podinfo -n lab
-Get-PodSpread
+podspread
 ```
 ✅ 새 파드들은 m03을 피한다.
 
@@ -341,10 +342,10 @@ Get-PodSpread
           effect: NoSchedule
       containers:
 ```
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl rollout status deploy/podinfo -n lab
-Get-PodSpread
+podspread
 ```
 ❓ toleration을 넣었으니 이제 파드가 **m03으로 몰려갈까?**
 
@@ -354,7 +355,7 @@ Get-PodSpread
 > = m03에 **taint**(다른 파드 차단) + DB 파드에 **toleration**(차단 통과) + **nodeSelector**(m03으로 끌어당김)
 
 ### 6-3. NoExecute taint: "지금 있는 파드도 나가"
-```powershell
+```bash
 # 터미널 A
 kubectl get pods -n lab -o wide -w
 
@@ -364,17 +365,17 @@ kubectl taint node minikube-m02 maintenance=true:NoExecute
 ✅ m02에 있던 podinfo 파드가 **즉시 쫓겨나고** 다른 노드에 새로 뜬다.
 
 🔍 그런데 kube-system의 `kindnet`, `kube-proxy` 파드는 m02에 그대로 있다.
-```powershell
-kubectl get pods -n kube-system -o wide | Select-String m02
+```bash
+kubectl get pods -n kube-system -o wide | grep m02
 kubectl get ds kube-proxy -n kube-system -o jsonpath='{.spec.template.spec.tolerations}'
 ```
 DaemonSet 파드들은 **모든 taint를 견디도록**(`operator: Exists`) 설정돼 있다. 노드 네트워크를 담당하니 쫓겨나면 안 되기 때문이다.
 
 ### 원복
-```powershell
+```bash
 kubectl taint node minikube-m02 maintenance=true:NoExecute-
 kubectl taint node minikube-m03 dedicated=db:NoSchedule-
-kubectl describe nodes | Select-String -Pattern "^Name:|Taints:"     # 전부 <none>
+kubectl describe nodes | grep -E "^Name:|Taints:"     # 전부 <none>
 ```
 `deployment.yaml`에서 `tolerations` 블록도 지우고 apply한다.
 
@@ -385,22 +386,22 @@ kubectl describe nodes | Select-String -Pattern "^Name:|Taints:"     # 전부 <n
 노드의 OS를 업데이트하거나 재부팅해야 할 때, 그 노드의 파드를 **안전하게 다른 노드로 옮기는** 작업이다.
 
 > ⚠️ 시작 전에 `deployment.yaml`에 Step 3~6의 블록(`affinity`, `topologySpreadConstraints`, `nodeSelector`, `tolerations`)이 **모두 지워진 상태**인지 확인한다. `strategy` 블록은 남겨둬도 된다.
-> ```powershell
+> ```bash
 > kubectl apply -f deployment.yaml
 > kubectl rollout restart deploy/podinfo -n lab
 > kubectl rollout status deploy/podinfo -n lab
-> Get-PodSpread                            # 노드마다 1개씩 있는지 확인
+> podspread                            # 노드마다 1개씩 있는지 확인
 > ```
 
 ### 7-1. cordon: "새 파드 받지 마"
-```powershell
+```bash
 kubectl cordon minikube-m02
 kubectl get nodes
 ```
 ✅ m02의 STATUS가 `Ready,SchedulingDisabled`. 기존 파드는 그대로 있다.
 
 ### 7-2. drain: "새 파드 받지 말고, 있는 파드도 내보내"
-```powershell
+```bash
 # 터미널 A
 kubectl get pods -n lab -o wide -w
 
@@ -423,29 +424,29 @@ pod/metrics-server-xxxxx evicted
 node/minikube-m02 drained
 ```
 🔍 drain은 **네임스페이스와 상관없이 그 노드의 파드를 전부** 내보낸다. metrics-server, ingress 컨트롤러처럼 다른 사람(다른 팀)의 파드도 포함된다. 그래서 실무에서는 모든 팀이 PDB를 잘 설정해 두는 게 중요하다(Step 8).
-```powershell
-Get-PodSpread          # m02에는 0개
+```bash
+podspread          # m02에는 0개
 ```
 
 ### 7-3. uncordon: 점검 끝, 다시 받아줘
-```powershell
+```bash
 kubectl uncordon minikube-m02
 kubectl get nodes
-Get-PodSpread
+podspread
 ```
 ❓ 파드들이 m02로 **다시 돌아왔을까?**
 
 ✅ **안 돌아온다.** 스케줄러는 **새 파드를 배치할 때만** 동작한다. 이미 실행 중인 파드를 다시 분배하지는 않는다.
-```powershell
+```bash
 kubectl rollout restart deploy/podinfo -n lab   # 새로 배치시켜 분산
 kubectl rollout status deploy/podinfo -n lab
-Get-PodSpread
+podspread
 ```
 > 💡 이걸 자동으로 해주는 도구로 **Descheduler**가 있다.
 
 ### 7-4. (보너스) topology spread와 drain의 함정
 Step 4의 `topologySpreadConstraints`(`DoNotSchedule`)를 다시 넣고 apply한 뒤, 노드마다 1개씩인지 확인하고 m02를 drain해 보자.
-```powershell
+```bash
 kubectl drain minikube-m02 --ignore-daemonsets --delete-emptydir-data
 kubectl get pods -n lab -o wide
 kubectl describe pod <Pending파드> -n lab
@@ -492,7 +493,7 @@ spec:
     matchLabels:
       app: podinfo
 ```
-```powershell
+```bash
 kubectl apply -f pdb.yaml
 kubectl get pdb -n lab
 ```
@@ -508,7 +509,7 @@ podinfo   2               N/A               1
 ```yaml
   minAvailable: 3
 ```
-```powershell
+```bash
 kubectl apply -f pdb.yaml
 kubectl get pdb -n lab                 # ALLOWED DISRUPTIONS: 0
 
@@ -520,7 +521,7 @@ evicting pod lab/podinfo-xxxxx-yyyyy
 error when evicting pods/"podinfo-xxxxx-yyyyy" -n "lab" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
 ```
 `Ctrl+C`로 중단하고:
-```powershell
+```bash
 kubectl uncordon minikube-m02
 ```
 
@@ -543,9 +544,9 @@ drain은 **예고된** 중단이다. 노드가 **갑자기** 죽으면 어떻게
 
 > ⚠️ minikube 노드를 껐다 켜는 실습이다. 드물게 노드가 제대로 안 돌아올 수 있으니, 다른 실습을 다 끝낸 뒤 해보자. 문제가 생기면 `minikube start`로 복구한다.
 
-```powershell
+```bash
 minikube node list                        # 노드 목록 확인
-Get-PodSpread                             # m02에 파드가 있는지 확인
+podspread                             # m02에 파드가 있는지 확인
 
 # 터미널 A
 kubectl get nodes -w
@@ -563,7 +564,7 @@ minikube node stop m02
 3. **약 5분 뒤** 파드가 `Terminating`이 되고, 다른 노드에 새 파드가 뜬다.
 
 🔍 **왜 5분이나 걸릴까?** 노드가 NotReady가 되면 `node.kubernetes.io/unreachable` taint(NoExecute)가 붙는다. 그리고 모든 파드에는 이 taint를 **300초 동안 견디는** toleration이 기본으로 들어 있다.
-```powershell
+```bash
 kubectl get pod <아무파드> -n lab -o jsonpath='{.spec.tolerations}'
 ```
 ```json
@@ -575,7 +576,7 @@ kubectl get pod <아무파드> -n lab -o jsonpath='{.spec.tolerations}'
 > 💡 replicas가 3이고 Service가 있으니, 이 5분 동안에도 **readiness 덕분에 트래픽은 살아 있는 파드로만** 간다. 노드가 NotReady가 되면 그 노드의 파드도 엔드포인트에서 빠지기 때문이다.
 
 복구:
-```powershell
+```bash
 minikube node start m02
 kubectl get nodes                          # 3개 모두 Ready 확인
 ```
@@ -597,11 +598,11 @@ kubectl get nodes                          # 3개 모두 Ready 확인
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f .
 kubectl uncordon minikube-m02
 kubectl label node minikube-m02 tier-
-kubectl describe nodes | Select-String -Pattern "^Name:|Taints:"     # 전부 <none>인지 확인
+kubectl describe nodes | grep -E "^Name:|Taints:"     # 전부 <none>인지 확인
 kubectl get nodes -L tier                                            # tier 라벨 없는지 확인
 ```
 > ⚠️ 노드 라벨과 taint는 **네임스페이스를 지워도 남는다.** 노드는 클러스터 전체 리소스이기 때문이다. 꼭 직접 지우자.
@@ -609,7 +610,7 @@ kubectl get nodes -L tier                                            # tier 라�
 ---
 
 ## ✅ 체크리스트
-- [x] 노드별 파드 개수 세는 명령어(`Get-PodSpread`) 준비
+- [x] 노드별 파드 개수 세는 명령어(`podspread`) 준비
 - [x] ① required anti-affinity → 롤링 업데이트 교착 → `strategy`로 해결
 - [x] ① replicas 4 → `Pending` 확인 → preferred로 바꿔서 비교
 - [x] ② topologySpreadConstraints로 2/2/2, 3/2/2 분산

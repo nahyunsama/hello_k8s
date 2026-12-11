@@ -4,7 +4,7 @@
 > 요청이 `frontend → backend`로 흘러가는 것을 **로그로 추적**해 보고, 중간이 끊기면 어떻게 되는지 본다.
 
 > ⚠️ 01-redis, 02-backend가 떠 있어야 한다.
-> ```powershell
+> ```bash
 > kubectl get deploy -n shop
 > ```
 
@@ -33,8 +33,8 @@ curl → frontend /echo ──(PODINFO_BACKEND_URL)──▶ backend /echo
     ├── guideline.md
     └── frontend.yaml       ← Deployment + Service
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\01_multi-tier\03-frontend
+```bash
+cd ~/program/hello_k8s/01_multi-tier/03-frontend
 ```
 
 ---
@@ -105,7 +105,7 @@ spec:
       port: 80
       targetPort: http
 ```
-```powershell
+```bash
 kubectl apply -f .
 kubectl rollout status deploy/frontend -n shop
 kubectl get all -n shop
@@ -116,7 +116,7 @@ kubectl get all -n shop
 
 ## Step 3. 호출 체인 확인
 
-```powershell
+```bash
 kubectl run curl -n shop --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- sh
 ```
 curl 파드 안에서:
@@ -146,16 +146,16 @@ exit
 ## Step 4. 로그로 요청 추적하기
 
 지금은 요청이 backend까지 갔는지 눈으로 보이지 않는다. backend의 로그 레벨을 올려보자.
-```powershell
+```bash
 kubectl set env deploy/backend -n shop PODINFO_LEVEL=debug
 kubectl rollout status deploy/backend -n shop
 ```
 **터미널 A**: backend 로그 실시간 보기 (파드 2개 모두)
-```powershell
+```bash
 kubectl logs -n shop -l app=backend -f --prefix
 ```
 **터미널 B**: 요청 보내기
-```powershell
+```bash
 kubectl run curl -n shop --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- curl -s -X POST -d "trace me" http://frontend/echo
 ```
 ✅ 터미널 A에 이런 줄이 찍힌다.
@@ -170,7 +170,7 @@ kubectl run curl -n shop --image=curlimages/curl:8.10.1 --rm -it --restart=Never
 > 💡 실무에서는 서비스가 수십 개라 로그를 하나씩 보기 어렵다. 그래서 요청마다 ID를 붙여서 전체 경로를 추적하는 **분산 추적(Distributed Tracing)** 도구(Jaeger, Tempo, OpenTelemetry)를 쓴다.
 
 원복:
-```powershell
+```bash
 kubectl set env deploy/backend -n shop PODINFO_LEVEL-
 ```
 
@@ -178,7 +178,7 @@ kubectl set env deploy/backend -n shop PODINFO_LEVEL-
 
 ## Step 5. 실습: backend가 죽으면?
 
-```powershell
+```bash
 kubectl scale deploy backend -n shop --replicas=0
 kubectl run curl -n shop --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- sh
 ```
@@ -195,7 +195,7 @@ exit
 > 💡 **"readiness에 backend 연결 검사를 넣으면 되지 않나?"** 그러면 backend가 죽는 순간 **frontend까지 전부 Not Ready**가 돼서 화면 전체가 안 나온다. 일부 기능만 안 되는 게 나은지, 전체를 막는 게 나은지는 앱마다 판단해야 한다. 보통은 readiness에 외부 의존성을 넣지 않고, 모니터링과 알림(03_observability)으로 잡는다.
 
 원복:
-```powershell
+```bash
 kubectl scale deploy backend -n shop --replicas=2
 ```
 

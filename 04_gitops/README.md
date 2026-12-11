@@ -34,7 +34,7 @@
 ## 필요한 것
 - Helm
 - 이 저장소가 **GitHub에 push되어 있어야** 한다. Argo CD는 내 PC가 아니라 **GitHub에서** 파일을 읽는다.
-  ```powershell
+  ```bash
   git remote -v                 # https://github.com/nahyunsama/hello_k8s
   ```
 - 저장소가 **private**이면 Argo CD에 접근 권한(Personal Access Token)을 줘야 한다. 02에서 안내한다.

@@ -29,13 +29,13 @@
 
 ## Step 1. 설치
 
-```powershell
+```bash
 helm repo add argo https://argoproj.github.io/argo-helm
 helm repo update
 helm search repo argo/argo-cd
 
-helm install argocd argo/argo-cd -n argocd --create-namespace `
-  --set dex.enabled=false `
+helm install argocd argo/argo-cd -n argocd --create-namespace \
+  --set dex.enabled=false \
   --wait --timeout 15m
 ```
 | 옵션 | 이유 |
@@ -43,7 +43,7 @@ helm install argocd argo/argo-cd -n argocd --create-namespace `
 | `--set dex.enabled=false` | SSO를 안 쓰니 끈다. 켜두면 설치 초반에 `server.secretkey is missing`으로 몇 번 재시작한다(곧 복구되긴 한다) |
 | `--timeout 15m` | 처음 설치할 때 이미지(`quay.io/argoproj/argocd`)를 받는 데 **10분 가까이** 걸릴 수 있다 |
 
-```powershell
+```bash
 kubectl get pods -n argocd
 ```
 ✅ 예상 결과
@@ -58,8 +58,8 @@ argocd-server-xxxxx                                1/1   Running
 ```
 > 💡 설치가 오래 걸리면 다른 터미널에서 `kubectl get pods -n argocd -w`로 진행 상황을 보자. `ImagePullBackOff`가 잠깐 보여도 계속 재시도하다가 받아진다.
 
-```powershell
-kubectl get crd | Select-String argoproj
+```bash
+kubectl get crd | grep argoproj
 ```
 
 ---
@@ -67,13 +67,12 @@ kubectl get crd | Select-String argoproj
 ## Step 2. UI 접속
 
 ### 2-1. 초기 비밀번호
-```powershell
-$pw = kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}'
-[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pw))
+```bash
+kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
 ### 2-2. port-forward (새 터미널, 켜둔 채로)
-```powershell
+```bash
 kubectl port-forward svc/argocd-server 8443:443 -n argocd
 ```
 https://localhost:8443 접속
@@ -84,7 +83,7 @@ https://localhost:8443 접속
 
 ### 2-3. 비밀번호 바꾸기 (선택)
 UI 왼쪽 메뉴 **User Info → Update Password**. 바꾼 뒤에는 초기 비밀번호 Secret을 지워도 된다.
-```powershell
+```bash
 kubectl delete secret argocd-initial-admin-secret -n argocd
 ```
 
@@ -116,10 +115,10 @@ kubectl delete secret argocd-initial-admin-secret -n argocd
 
 ## 🧹 정리
 02~04에서 계속 쓴다. 전부 끝난 뒤:
-```powershell
+```bash
 helm uninstall argocd -n argocd
 kubectl delete ns argocd
-kubectl get crd -o name | Select-String argoproj.io | ForEach-Object { kubectl delete $_ }
+kubectl get crd -o name | grep argoproj.io | xargs -r kubectl delete
 ```
 
 ---

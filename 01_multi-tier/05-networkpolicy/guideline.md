@@ -32,7 +32,7 @@ K8s는 기본으로 **모든 파드끼리 통신이 가능**하다. 00_podinfo�
 | `ipBlock` | IP 대역 |
 
 > 💡 모든 네임스페이스에는 `kubernetes.io/metadata.name: <이름>` 라벨이 자동으로 붙는다. `namespaceSelector`에서 이걸 쓴다.
-> ```powershell
+> ```bash
 > kubectl get ns --show-labels
 > ```
 
@@ -49,24 +49,25 @@ K8s는 기본으로 **모든 파드끼리 통신이 가능**하다. 00_podinfo�
     ├── 02-allow-backend.yaml
     └── 03-allow-frontend.yaml
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\01_multi-tier\05-networkpolicy
+```bash
+cd ~/program/hello_k8s/01_multi-tier/05-networkpolicy
 ```
 
 ### 접속 테스트용 함수
 **어디서 → 어디로** 접속되는지 자주 확인한다. 함수로 만들어 두자.
-```powershell
-function Test-Conn($fromDeploy, $target) {
-  $r = kubectl exec deploy/$fromDeploy -n shop -- sh -c "nc -z -w 3 $target && echo OPEN || echo BLOCKED" 2>$null
-  "{0,-10} → {1,-18} : {2}" -f $fromDeploy, $target, ($r | Select-Object -Last 1)
+```bash
+testconn() {   # 사용법: testconn <출발 Deployment> "<목적지> <포트>"
+  local r
+  r=$(kubectl exec deploy/$1 -n shop -- sh -c "nc -z -w 3 $2 && echo OPEN || echo BLOCKED" 2>/dev/null | tail -1)
+  printf "%-10s → %-18s : %s\n" "$1" "$2" "$r"
 }
-function Test-All {
-  Test-Conn frontend "redis 6379"
-  Test-Conn frontend "backend 9898"
-  Test-Conn backend  "redis 6379"
-  Test-Conn backend  "frontend 80"
+testall() {
+  testconn frontend "redis 6379"
+  testconn frontend "backend 9898"
+  testconn backend  "redis 6379"
+  testconn backend  "frontend 80"
 }
-Test-All
+testall
 ```
 ✅ 지금은 전부 `OPEN`이다.
 > 💡 podinfo와 redis 이미지는 alpine 기반이라 `nc`(netcat)가 들어 있다. `nc -z`는 데이터를 보내지 않고 **포트가 열려 있는지만** 확인한다.
@@ -96,9 +97,9 @@ spec:
       ports:
         - port: 6379
 ```
-```powershell
+```bash
 kubectl apply -f 01-allow-redis.yaml
-Test-All
+testall
 ```
 ✅ 예상 결과
 ```
@@ -108,18 +109,18 @@ backend    → redis 6379         : OPEN       ← backend만 허용
 backend    → frontend 80        : OPEN
 ```
 backend를 거치는 캐시 기능은 여전히 동작하는지 확인하자. (앞 실습에서 Redis를 재시작했다면 예전 값은 없으니 새로 저장하고 읽는다.)
-```powershell
+```bash
 kubectl exec deploy/frontend -n shop -- wget -qO- --post-data="policy test" http://backend:9898/cache/np
 kubectl exec deploy/frontend -n shop -- wget -qO- http://backend:9898/cache/np
 ```
 ✅ `policy test`가 나온다. frontend는 Redis에 **직접은** 못 가지만, backend를 **거쳐서는** 쓸 수 있다.
 
 ### ❓ 생각해보기: 01-redis에서 쓴 `redis-client` 파드로 접속하면?
-```powershell
+```bash
 kubectl run redis-client -n shop --image=redis:7.4-alpine --rm -it --restart=Never -- redis-cli -h redis -a redispass123 --no-auth-warning PING
 ```
 비밀번호를 알아도 접속할 수 없다. `redis-client` 파드에는 `app: backend` 라벨이 없기 때문이다. 그럼 `--labels app=backend`를 붙여서 만들면?
-```powershell
+```bash
 kubectl run redis-client -n shop --labels app=backend --image=redis:7.4-alpine --rm -it --restart=Never -- redis-cli -h redis -a redispass123 --no-auth-warning PING
 ```
 🔍 **통과된다.** NetworkPolicy는 **라벨을 믿는다.** 파드를 만들 권한이 있는 사람은 라벨을 마음대로 붙일 수 있다. 그래서 실무에서는 RBAC으로 "누가 이 네임스페이스에 파드를 만들 수 있는지"도 함께 제한한다.
@@ -143,14 +144,14 @@ spec:
   policyTypes:
     - Ingress                   # ingress 규칙이 하나도 없음 = 들어오는 것 전부 차단
 ```
-```powershell
+```bash
 kubectl apply -f 00-default-deny.yaml
-Test-All
-curl.exe -s -m 5 -H "Host: shop.local" http://127.0.0.1/ ; "exit: $LASTEXITCODE"     # minikube tunnel 켜져 있는 상태에서
+testall
+curl -s -m 5 -H "Host: shop.local" http://$(minikube ip)/ ; echo "exit: $?"     # 28이면 타임아웃(막힘)
 ```
 ✅ backend → redis(01에서 허용한 것)만 OPEN이고 나머지는 BLOCKED. **외부(Ingress)에서도 접속이 안 된다.** ingress-nginx 컨트롤러도 다른 네임스페이스의 파드일 뿐이라서 막힌 것이다.
 
-```powershell
+```bash
 kubectl get pods -n shop      # 파드들은 Running, Ready 그대로
 ```
 🔍 probe는 **kubelet(노드)** 이 보내는 요청이라 NetworkPolicy에 막히지 않는다. 그래서 파드는 Ready인데 서비스는 안 되는 상황이 된다.
@@ -205,10 +206,10 @@ spec:
 ```
 > ⚠️ NetworkPolicy의 `port`는 **파드가 실제로 받는 포트**(containerPort)다. Service 포트(80)를 쓰면 막힌다. Service가 80 → 9898로 바꾼 뒤에 정책이 검사되기 때문이다.
 
-```powershell
+```bash
 kubectl apply -f .
 kubectl get networkpolicy -n shop
-Test-All
+testall
 ```
 ✅ 예상 결과
 ```
@@ -218,10 +219,10 @@ backend    → redis 6379         : OPEN       ← 허용
 backend    → frontend 80        : BLOCKED    ← backend는 frontend를 부를 일이 없다
 ```
 외부 접속도 다시 확인하자.
-```powershell
-curl.exe -s -H "Host: shop.local" http://127.0.0.1/ | Select-String message
-curl.exe -s -H "Host: shop.local" http://127.0.0.1/api/info | Select-String message
-curl.exe -s -X POST -d "hi" -H "Host: shop.local" http://127.0.0.1/echo
+```bash
+curl -s -H "Host: shop.local" http://$(minikube ip)/ | grep message
+curl -s -H "Host: shop.local" http://$(minikube ip)/api/info | grep message
+curl -s -X POST -d "hi" -H "Host: shop.local" http://$(minikube ip)/echo
 ```
 ✅ 전부 동작한다. **필요한 길만 열렸다.**
 
@@ -292,17 +293,17 @@ NetworkPolicy에서 가장 흔한 실수다. 들여쓰기 하나로 정책이 �
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f .              # 정책만 삭제 → 다시 전부 허용
 # 01_multi-tier 전체 정리
 kubectl delete ns shop
 ```
-`minikube tunnel` 종료, hosts 파일의 `shop.local` 줄 삭제.
+`/etc/hosts`의 `shop.local` 줄 삭제: `sudo sed -i '/shop\.local/d' /etc/hosts`
 
 ---
 
 ## ✅ 체크리스트
-- [ ] `Test-All` 함수로 현재 상태(전부 OPEN) 확인
+- [ ] `testall` 함수로 현재 상태(전부 OPEN) 확인
 - [ ] ① Redis를 backend만 접근 가능하게
 - [ ] ① 라벨만 붙이면 우회되는 것 확인 (NetworkPolicy는 라벨을 믿는다)
 - [ ] ② Default Deny → 외부 접속까지 막히는 것 확인

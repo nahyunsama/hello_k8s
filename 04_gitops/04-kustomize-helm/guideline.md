@@ -43,15 +43,15 @@ Argo CD는 Helm 차트를 **`helm template`으로 YAML로만 만든 뒤** 직접
             ├── kustomize-dev.yaml
             └── helm-podinfo.yaml
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\04_gitops\04-kustomize-helm
+```bash
+cd ~/program/hello_k8s/04_gitops/04-kustomize-helm
 ```
 
 ### 00_podinfo/08-kustomize가 GitHub에 있는지 확인
 Step 2는 00_podinfo/08에서 **직접 만든** `base/`, `overlays/dev`, `overlays/prod`를 그대로 쓴다.
-```powershell
-Get-ChildItem ..\..\00_podinfo\08-kustomize -Recurse -Filter kustomization.yaml
-git -C ..\.. status --short 00_podinfo/08-kustomize        # 커밋 안 된 게 있으면 commit & push
+```bash
+find ../../00_podinfo/08-kustomize -name kustomization.yaml
+git -C ../.. status --short 00_podinfo/08-kustomize        # 커밋 안 된 게 있으면 commit & push
 ```
 > ⚠️ 08을 아직 안 했다면 08부터 하고 오자. 파일이 GitHub에 push돼 있어야 한다.
 
@@ -89,7 +89,7 @@ spec:
 - `path: 00_podinfo/08-kustomize/overlays/prod`
 - `namespace: lab-prod`
 
-```powershell
+```bash
 kubectl apply -f app-kustomize-dev.yaml -f app-kustomize-prod.yaml
 kubectl get application -n argocd -w        # 둘 다 Synced, Healthy가 되면 Ctrl+C
 kubectl get deploy -A -l app=podinfo
@@ -140,7 +140,7 @@ spec:
     syncOptions:
       - CreateNamespace=true
 ```
-```powershell
+```bash
 kubectl apply -f app-helm.yaml
 kubectl get application podinfo-helm -n argocd -w
 kubectl get all -n lab-helm
@@ -150,7 +150,7 @@ helm list -n lab-helm
 
 ### 3-1. 실습: 차트 설정 바꾸기
 values를 바꾸는 방법은 `app-helm.yaml`을 고쳐서 apply하는 것이다. `replicaCount: 3`으로 바꾸고:
-```powershell
+```bash
 kubectl apply -f app-helm.yaml
 kubectl get pods -n lab-helm -w
 ```
@@ -170,16 +170,16 @@ root (Application) ──watches──▶ apps/children/ (Git)
 
 ### 4-1. 기존 Application 정리
 Step 2, 3에서 만든 걸 지운다(finalizer가 있어서 앱도 같이 지워진다).
-```powershell
+```bash
 kubectl delete -f app-kustomize-dev.yaml -f app-kustomize-prod.yaml -f app-helm.yaml
 kubectl get application -n argocd
 ```
 
 ### 4-2. children 작성
-```powershell
-New-Item -ItemType Directory -Force apps\children
-Copy-Item app-kustomize-dev.yaml apps\children\kustomize-dev.yaml
-Copy-Item app-helm.yaml apps\children\helm-podinfo.yaml
+```bash
+mkdir -p apps/children
+cp app-kustomize-dev.yaml apps/children/kustomize-dev.yaml
+cp app-helm.yaml apps/children/helm-podinfo.yaml
 ```
 
 ### 4-3. root 작성
@@ -208,8 +208,8 @@ spec:
 ```
 
 ### 4-4. push → root 등록
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s
+```bash
+cd ~/program/hello_k8s
 git add 04_gitops/04-kustomize-helm
 git commit -m "gitops: app of apps"
 git push
@@ -221,16 +221,16 @@ kubectl get application -n argocd -w
 
 ### 4-5. 실습: Git으로 앱 추가하기
 prod도 추가해 보자.
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\04_gitops\04-kustomize-helm
-Copy-Item app-kustomize-prod.yaml apps\children\kustomize-prod.yaml
-cd C:\Users\hamna\Documents\hello_k8s
+```bash
+cd ~/program/hello_k8s/04_gitops/04-kustomize-helm
+cp app-kustomize-prod.yaml apps/children/kustomize-prod.yaml
+cd ~/program/hello_k8s
 git add 04_gitops/04-kustomize-helm/apps
 git commit -m "gitops: add prod"
 git push
 ```
 REFRESH(root) 후:
-```powershell
+```bash
 kubectl get application -n argocd
 kubectl get deploy -n lab-prod
 ```
@@ -238,7 +238,7 @@ kubectl get deploy -n lab-prod
 
 ### 4-6. 실습: Helm values도 Git으로
 `apps/children/helm-podinfo.yaml`에서 `replicaCount: 4`로 바꾸고 push → REFRESH
-```powershell
+```bash
 kubectl get pods -n lab-helm
 ```
 ✅ 3-1에서 걸렸던 "Application 변경을 kubectl로 했다" 문제가 해결됐다. **이제 클러스터에 대한 모든 변경이 Git 커밋으로 남는다.**
@@ -260,10 +260,10 @@ kubectl get pods -n lab-helm
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete application root -n argocd      # finalizer 덕분에 children과 앱까지 전부 지워진다
 kubectl get application -n argocd
-kubectl get ns | Select-String lab-
+kubectl get ns | grep lab-
 # Argo CD까지 지우려면 01-install의 정리 참고
 ```
 

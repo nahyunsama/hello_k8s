@@ -34,15 +34,15 @@ shop.local/api/* ──────▶   │                                    
 - **실습이 누적된다.** 01에서 만든 Redis를 02의 backend가 쓰고, 03의 frontend가 02의 backend를 부른다. **이전 단계를 지우지 말고** 다음 단계로 넘어간다.
 - 네임스페이스는 `shop`을 쓴다. `namespace.yaml`은 이 폴더(`01_multi-tier/`)에 하나만 둔다.
 
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\01_multi-tier
+```bash
+cd ~/program/hello_k8s/01_multi-tier
 kubectl apply -f namespace.yaml           # 처음 한 번만 (01-redis에서 작성)
-kubectl apply -f 01-redis\                # 단계별로 쌓아 올린다
-kubectl apply -f 02-backend\
+kubectl apply -f 01-redis/                # 단계별로 쌓아 올린다
+kubectl apply -f 02-backend/
 ...
 kubectl delete ns shop                    # 전부 정리
 ```
 
 ## 필요한 것
 - `minikube addons enable ingress` (04)
-- `minikube tunnel` (04, 별도 터미널)
+- 호스트에서 `minikube ip`(192.168.49.2)로 Ingress 접속 (04, 터널 불필요)

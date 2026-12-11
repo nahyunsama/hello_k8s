@@ -42,11 +42,11 @@ spec:
         ├── deployment.yaml
         └── service.yaml
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\04_gitops\02-first-app
-New-Item -ItemType Directory -Force manifests
-Copy-Item ..\..\00_podinfo\01-basic-deploy\deployment.yaml manifests\
-Copy-Item ..\..\00_podinfo\01-basic-deploy\service.yaml manifests\
+```bash
+cd ~/program/hello_k8s/04_gitops/02-first-app
+mkdir -p manifests
+cp ../../00_podinfo/01-basic-deploy/deployment.yaml manifests/
+cp ../../00_podinfo/01-basic-deploy/service.yaml manifests/
 ```
 
 ### 네임스페이스와 메시지 바꾸기
@@ -66,8 +66,8 @@ metadata:
 - `PODINFO_UI_MESSAGE` 값 → **`"deployed by Argo CD v1"`**
 
 ### 커밋 & 푸시
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s
+```bash
+cd ~/program/hello_k8s
 git add 04_gitops/02-first-app/manifests
 git commit -m "gitops: first app manifests"
 git push
@@ -114,8 +114,8 @@ spec:
 ```
 > 💡 `syncPolicy`가 없다 = **수동 Sync**. 03에서 자동으로 바꾼다.
 
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\04_gitops\02-first-app
+```bash
+cd ~/program/hello_k8s/04_gitops/02-first-app
 kubectl apply -f application.yaml
 kubectl get application -n argocd
 ```
@@ -125,7 +125,7 @@ NAME        SYNC STATUS   HEALTH STATUS
 first-app   OutOfSync     Missing
 ```
 🔍 **OutOfSync + Missing**: Git에는 있는데 클러스터에는 아직 없다. Argo CD는 차이를 **알기만** 하고 아직 아무것도 하지 않았다.
-```powershell
+```bash
 kubectl get ns gitops            # 아직 없다
 ```
 
@@ -155,14 +155,14 @@ Application
 ```
 🔍 내가 Git에 올린 건 3개(Namespace, Deployment, Service)인데, 트리에는 ReplicaSet, Pod, EndpointSlice까지 보인다. 01에서 배운 **"Deployment → ReplicaSet → Pod"** 관계가 그림으로 나온다.
 
-```powershell
+```bash
 kubectl get application first-app -n argocd
 kubectl get all -n gitops
 ```
 ✅ `Synced`, `Healthy`
 
 ### 4-3. 앱 접속
-```powershell
+```bash
 kubectl port-forward svc/podinfo 8080:80 -n gitops
 ```
 http://localhost:8080 → "deployed by Argo CD v1"
@@ -172,8 +172,8 @@ http://localhost:8080 → "deployed by Argo CD v1"
 ## Step 5. Git을 바꾸면?
 
 `manifests/deployment.yaml`의 메시지를 `"deployed by Argo CD v2"`로 바꾸고:
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s
+```bash
+cd ~/program/hello_k8s
 git add 04_gitops/02-first-app/manifests
 git commit -m "gitops: v2 message"
 git push

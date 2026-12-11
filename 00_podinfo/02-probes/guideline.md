@@ -64,14 +64,14 @@
 ```
 
 ### 01 파일 복사
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
+```bash
+cd ~/program/hello_k8s/00_podinfo
 kubectl apply -f namespace.yaml            # 이미 있으면 unchanged
-kubectl delete -f 01-basic-deploy\ --ignore-not-found   # 01 실습이 떠 있다면 정리
+kubectl delete -f 01-basic-deploy/ --ignore-not-found   # 01 실습이 떠 있다면 정리
 
 cd 02-probes
-Copy-Item ..\01-basic-deploy\deployment.yaml .
-Copy-Item ..\01-basic-deploy\service.yaml .
+cp ../01-basic-deploy/deployment.yaml .
+cp ../01-basic-deploy/service.yaml .
 ```
 
 ---
@@ -117,7 +117,7 @@ Copy-Item ..\01-basic-deploy\service.yaml .
 > 💡 **왜 liveness를 더 느긋하게?** liveness 실패는 재시작이라는 **강한 조치**다. 잠깐 느려진 걸 "죽었다"고 오판하면 멀쩡한 파드를 계속 죽이게 된다. 그래서 readiness는 민감하게, liveness는 보수적으로 잡는 게 일반적이다.
 
 ### 적용 & 확인
-```powershell
+```bash
 kubectl diff -f .            # 처음 배포라면 전체가 + 로 보인다
 kubectl apply -f .
 kubectl rollout status deploy/podinfo -n lab
@@ -138,13 +138,13 @@ Readiness:  http-get http://:http/readyz delay=0s timeout=1s period=5s #success=
 
 ### 3-1. 관찰 터미널 열기
 **터미널 A**
-```powershell
+```bash
 kubectl get pods -n lab -o wide -w
 ```
 
 ### 3-2. 파드 하나를 "준비 안 됨"으로 만들기
 **터미널 B**
-```powershell
+```bash
 kubectl get pods -n lab -o wide          # 파드 IP 하나 골라두기
 
 kubectl run curl -n lab --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- sh
@@ -164,7 +164,7 @@ for i in $(seq 1 10); do curl -s podinfo | grep hostname; done
 ✅ **준비 안 된 파드의 hostname은 나오지 않는다.** 나머지 2개만 응답한다.
 
 **터미널 B를 하나 더 열어서** 엔드포인트도 확인해 보자.
-```powershell
+```bash
 kubectl describe endpointslice -n lab -l kubernetes.io/service-name=podinfo
 ```
 ✅ 그 파드 IP에 `Ready: false`가 표시된다.
@@ -189,7 +189,7 @@ exit
 
 01에서 `ImagePullBackOff`로 해봤던 걸, 이번에는 **이미지는 정상인데 앱이 준비가 안 되는** 상황으로 해본다.
 
-```powershell
+```bash
 # 터미널 A는 계속 -w 관찰 중
 kubectl set env deploy/podinfo PODINFO_UNREADY=true -n lab
 kubectl rollout status deploy/podinfo -n lab --timeout=60s
@@ -219,7 +219,7 @@ podinfo-<옛해시>-ccccc      1/1     Running   0
 
 ### ❓ 생각해보기: 지금 `kubectl apply -f .`을 하면 복구될까?
 `deployment.yaml`에는 `PODINFO_UNREADY`가 없으니 apply하면 원래대로 돌아갈 것 같다. **직접 해보자.**
-```powershell
+```bash
 kubectl apply -f .
 kubectl get deploy podinfo -n lab -o jsonpath='{.spec.template.spec.containers[0].env}'
 ```
@@ -242,7 +242,7 @@ PODINFO_UNREADY는 ①에도 ②에도 없습니다. apply가 보기에는 내�
 이렇게 만든 이유는, HPA 같은 다른 도구가 바꾼 값을 apply가 함부로 지우면 곤란하기 때문입니다.
 
 ### 복구
-```powershell
+```bash
 kubectl set env deploy/podinfo PODINFO_UNREADY- -n lab    # 이름 뒤에 - 를 붙이면 삭제
 kubectl rollout status deploy/podinfo -n lab
 kubectl diff -f .                                         # 출력이 없으면 파일과 일치
@@ -252,7 +252,7 @@ kubectl diff -f .                                         # 출력이 없으면 
 
 ## Step 5. 실습 ③ liveness 실패: 재시작된다
 
-```powershell
+```bash
 kubectl set env deploy/podinfo PODINFO_UNHEALTHY=true -n lab
 kubectl get pods -n lab -w
 ```
@@ -262,7 +262,7 @@ kubectl get pods -n lab -w
 - 그런데 약 30초마다 **RESTARTS가 1씩 늘어난다.**
 - 재시작이 반복되면 재시작 간격이 점점 길어지고(back-off), STATUS에 `CrashLoopBackOff`가 보일 수 있다.
 
-```powershell
+```bash
 kubectl describe pod <파드이름> -n lab
 ```
 Events에서 찾아보기:
@@ -279,7 +279,7 @@ Normal   Killing    ...  Container podinfo failed liveness probe, will be restar
 > 💡 원칙: **liveness는 "프로세스가 멈췄나(데드락 등)"만 가볍게 검사**하고, 외부 의존성 검사는 readiness에 맡긴다.
 
 ### 복구
-```powershell
+```bash
 kubectl set env deploy/podinfo PODINFO_UNHEALTHY- -n lab
 kubectl rollout status deploy/podinfo -n lab
 ```
@@ -296,7 +296,7 @@ kubectl rollout status deploy/podinfo -n lab
           image: ghcr.io/stefanprodan/podinfo:6.7.1
           command: ["sh", "-c", "echo 'starting slowly...'; sleep 30; exec ./podinfo"]   # ← 추가
 ```
-```powershell
+```bash
 kubectl apply -f .
 kubectl get pods -n lab -w
 ```
@@ -320,7 +320,7 @@ kubectl get pods -n lab -w
             periodSeconds: 5
             failureThreshold: 12   # 5초 × 12 = 최대 60초까지 시작을 기다려 줌
 ```
-```powershell
+```bash
 kubectl apply -f .
 kubectl get pods -n lab -w
 ```
@@ -333,7 +333,7 @@ kubectl get pods -n lab -w
 
 ### 원복
 실습이 끝나면 `command:` 줄을 지워서 바로 시작하도록 돌려놓는다. startupProbe는 남겨둬도 된다.
-```powershell
+```bash
 kubectl apply -f .
 kubectl diff -f .
 ```
@@ -353,7 +353,7 @@ kubectl diff -f .
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f .        # lab 네임스페이스는 유지
 ```
 

@@ -4,7 +4,7 @@
 > 핵심은 backend가 Redis를 **IP가 아니라 Service 이름(DNS)으로** 찾는다는 것, 그리고 같은 Secret을 **두 앱이 공유**한다는 것이다.
 
 > ⚠️ 01-redis가 떠 있어야 한다.
-> ```powershell
+> ```bash
 > kubectl get deploy redis -n shop
 > ```
 
@@ -41,8 +41,8 @@ env:
     ├── guideline.md
     └── backend.yaml        ← Deployment + Service
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\01_multi-tier\02-backend
+```bash
+cd ~/program/hello_k8s/01_multi-tier/02-backend
 ```
 
 ---
@@ -117,7 +117,7 @@ spec:
       targetPort: http
 ```
 
-```powershell
+```bash
 kubectl apply -f .
 kubectl rollout status deploy/backend -n shop
 kubectl get pods -n shop -o wide
@@ -127,7 +127,7 @@ kubectl get pods -n shop -o wide
 
 ## Step 3. 캐시 API 써보기
 
-```powershell
+```bash
 kubectl run curl -n shop --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- sh
 ```
 curl 파드 안에서:
@@ -145,7 +145,7 @@ exit
 ✅ backend 파드가 2개여도 **같은 값**이 나온다. 값이 backend 파드 안이 아니라 **공유 저장소(Redis)** 에 있기 때문이다.
 
 ### Redis에 실제로 들어갔는지 확인
-```powershell
+```bash
 kubectl exec deploy/redis -n shop -- redis-cli --no-auth-warning -a redispass123 KEYS '*'
 kubectl exec deploy/redis -n shop -- redis-cli --no-auth-warning -a redispass123 GET greeting
 ```
@@ -165,8 +165,8 @@ kubectl exec deploy/redis -n shop -- redis-cli --no-auth-warning -a redispass123
 ## Step 4. ⚠️ 로그에 비밀번호가 찍힌다
 
 backend 로그를 보자.
-```powershell
-kubectl logs deploy/backend -n shop | Select-String cache
+```bash
+kubectl logs deploy/backend -n shop | grep cache
 ```
 backend가 Redis보다 먼저 시작했거나 연결이 잠깐 끊긴 적이 있다면 이런 줄이 보인다.
 ```
@@ -180,12 +180,12 @@ backend가 Redis보다 먼저 시작했거나 연결이 잠깐 끊긴 적이 있
 - 로그에서 비밀 값을 가리는(masking) 기능을 쓰기도 한다.
 
 로그에 안 보인다면 Redis를 잠깐 꺼서 재현해 볼 수 있다.
-```powershell
+```bash
 kubectl scale deploy redis -n shop --replicas=0
-Start-Sleep 5                                      # Redis 파드가 완전히 종료될 때까지 잠깐 대기
+sleep 5                                      # Redis 파드가 완전히 종료될 때까지 잠깐 대기
 kubectl rollout restart deploy/backend -n shop
 kubectl rollout status deploy/backend -n shop
-kubectl logs deploy/backend -n shop | Select-String cache
+kubectl logs deploy/backend -n shop | grep cache
 kubectl scale deploy redis -n shop --replicas=1
 ```
 
@@ -194,13 +194,13 @@ kubectl scale deploy redis -n shop --replicas=1
 ## Step 5. 실습: 틀린 비밀번호를 쓰면?
 
 Secret의 비밀번호를 바꿔보자.
-```powershell
+```bash
 kubectl create secret generic redis-auth -n shop --from-literal=password=wrongpass --dry-run=client -o yaml | kubectl apply -f -
 kubectl rollout restart deploy/backend -n shop
 kubectl rollout status deploy/backend -n shop
 ```
 ❓ backend는 새 비밀번호(`wrongpass`)로 재시작했고, Redis는 아직 옛 비밀번호(`redispass123`)로 떠 있다. 캐시 API는 어떻게 될까?
-```powershell
+```bash
 kubectl run curl -n shop --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- curl -s -w " [%{http_code}]" http://backend:9898/cache/greeting
 kubectl logs deploy/backend -n shop --tail=5
 ```
@@ -213,8 +213,8 @@ kubectl logs deploy/backend -n shop --tail=5
 🔍 **Secret을 바꿔도 Redis는 자동으로 바뀌지 않는다.** Redis도 재시작해야 새 비밀번호를 쓴다. 이렇게 **Secret 하나를 여러 앱이 공유하면**, 바꿀 때 관련된 앱을 전부 재시작해야 한다. 비밀번호 교체(rotation)가 어려운 이유다.
 
 ### 원복
-```powershell
-kubectl apply -f ..\01-redis\redis-secret.yaml
+```bash
+kubectl apply -f ../01-redis/redis-secret.yaml
 kubectl rollout restart deploy/backend -n shop
 kubectl rollout status deploy/backend -n shop
 ```

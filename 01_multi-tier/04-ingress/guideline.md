@@ -8,7 +8,7 @@
 > ```
 
 > ⚠️ 01~03이 떠 있어야 한다. ingress 애드온도 필요하다.
-> ```powershell
+> ```bash
 > kubectl get deploy -n shop
 > minikube addons enable ingress
 > kubectl get ingressclass
@@ -41,8 +41,8 @@
     ├── guideline.md
     └── ingress.yaml
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\01_multi-tier\04-ingress
+```bash
+cd ~/program/hello_k8s/01_multi-tier/04-ingress
 ```
 
 ---
@@ -77,7 +77,7 @@ spec:
                 port:
                   name: http
 ```
-```powershell
+```bash
 kubectl apply -f .
 kubectl get ingress -n shop -w          # ADDRESS가 채워지면 Ctrl+C
 kubectl describe ingress shop -n shop
@@ -87,16 +87,18 @@ kubectl describe ingress shop -n shop
 
 ## Step 3. 접속
 
-### 3-1. 터널 (새 터미널, 켜둔 채로)
-```powershell
-minikube tunnel
+### 3-1. 접속 주소 확인
+리눅스 + Docker 드라이버에서는 호스트에서 minikube 노드 IP로 바로 접속된다. Ingress 컨트롤러는 control-plane 노드의 80/443 포트에 붙어 있으니 **`minikube tunnel` 없이** `minikube ip`로 요청하면 된다.
+```bash
+minikube ip                       # 192.168.49.2
+IP=$(minikube ip)                 # 이 터미널에서 계속 쓸 변수
 ```
 
 ### 3-2. curl로 확인
-```powershell
-curl.exe -s -H "Host: shop.local" http://127.0.0.1/ | Select-String message
-curl.exe -s -H "Host: shop.local" http://127.0.0.1/api/info | Select-String message
-curl.exe -s -X POST -d "hello from outside" -H "Host: shop.local" http://127.0.0.1/api/echo
+```bash
+curl -s -H "Host: shop.local" http://$IP/ | grep message
+curl -s -H "Host: shop.local" http://$IP/api/info | grep message
+curl -s -X POST -d "hello from outside" -H "Host: shop.local" http://$IP/api/echo
 ```
 ✅ 예상 결과
 ```
@@ -106,16 +108,17 @@ curl.exe -s -X POST -d "hello from outside" -H "Host: shop.local" http://127.0.0
 
 ### 3-3. ❓ 경로 매칭 실험
 결과를 예상해 보고 확인하자.
-```powershell
-curl.exe -s -H "Host: shop.local" http://127.0.0.1/api | Select-String message       # Prefix: /api 자체는?
-curl.exe -s -H "Host: shop.local" http://127.0.0.1/apix | Select-String message      # /apix는?
-curl.exe -s -H "Host: shop.local" http://127.0.0.1/version
+```bash
+curl -s -H "Host: shop.local" http://$IP/api | grep message       # Prefix: /api 자체는?
+curl -s -H "Host: shop.local" http://$IP/apix | grep message      # /apix는?
+curl -s -H "Host: shop.local" http://$IP/version
 ```
 
 ### 3-4. 브라우저로 접속
-hosts 파일(`C:\Windows\System32\drivers\etc\hosts`, 관리자 권한 메모장)에 추가:
-```
-127.0.0.1 shop.local
+`/etc/hosts`에 추가 (root 권한 필요):
+```bash
+echo "$(minikube ip) shop.local" | sudo tee -a /etc/hosts
+getent hosts shop.local            # 192.168.49.2 shop.local 이 나오면 OK
 ```
 http://shop.local 에 접속한다.
 
@@ -137,7 +140,7 @@ podinfo의 웹 화면(HTML)은 frontend가 주지만, 화면 안의 정보는 �
 ## Step 4. 실습: 트래픽 흐름 전체 그려보기
 
 지금까지 만든 구조를 직접 확인해 보자.
-```powershell
+```bash
 kubectl get ingress,svc,endpointslices -n shop
 kubectl get pods -n shop -o wide
 kubectl get svc -n ingress-nginx
@@ -147,7 +150,7 @@ kubectl get svc -n ingress-nginx
 브라우저
   │ http://shop.local/api/info
   ▼
-127.0.0.1:80 (minikube tunnel)
+192.168.49.2:80 (minikube 노드의 hostPort, `minikube ip`)
   │
   ▼
 ingress-nginx-controller 파드 (노드: ______)
@@ -168,23 +171,23 @@ redis 파드 IP: ______
 |---|---|
 | 모든 경로가 frontend로 감 | `/api` 규칙의 Service 이름이나 포트 오타 |
 | `/api/info`가 404 | backend Service 포트가 9898인지 확인 (`port: name: http`) |
-| 127.0.0.1 접속 안 됨 | `minikube tunnel` 실행 중인지 확인 |
-| 브라우저에서 shop.local을 못 찾음 | hosts 파일 확인, 브라우저 캐시 |
+| `$(minikube ip)` 접속 안 됨 | ingress 애드온이 켜져 있고 컨트롤러 파드가 Running인지 확인 (`kubectl get pods -n ingress-nginx`) |
+| 브라우저에서 shop.local을 못 찾음 | `/etc/hosts` 확인 (`getent hosts shop.local`), 브라우저 캐시, 브라우저의 보안 DNS(DoH) 설정 |
 
 ---
 
 ## 🧹 정리
 여기서 정리하지 않고 05로 넘어간다. 실습을 다 끝냈다면:
-```powershell
+```bash
 kubectl delete ns shop
 ```
-hosts 파일에 추가한 줄도 지운다.
+`/etc/hosts`에 추가한 줄도 지운다: `sudo sed -i '/shop\.local/d' /etc/hosts`
 
 ---
 
 ## ✅ 체크리스트
 - [ ] `/api` → backend, `/` → frontend Ingress 작성
-- [ ] `minikube tunnel` + curl로 경로별 응답 확인
+- [ ] `curl -H "Host: shop.local" http://$(minikube ip)/...`로 경로별 응답 확인
 - [ ] `/api`, `/apix` 경로 매칭 결과 예상하고 확인
 - [ ] 브라우저 접속, 화면 속 메시지가 backend인 이유 이해 (F12 Network 탭)
 - [ ] 트래픽 흐름 그림 빈칸 채우기

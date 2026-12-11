@@ -2,7 +2,7 @@
 
 나현의 k8s 공부와 테스트 REPO
 
-> **환경**: minikube 3 nodes (`minikube`, `minikube-m02`, `minikube-m03`, Docker 드라이버, Windows) / Helm 설치 완료
+> **환경**: minikube 3 nodes (`minikube`, `minikube-m02`, `minikube-m03`, Docker 드라이버, Linux) / Helm 설치 완료
 > **목표**: 단일 노드에서는 못 해보는 스케줄링, 장애 대응, 노드 분산까지 단계적으로 실습
 
 ---
@@ -28,7 +28,7 @@
 
 - [x] 노드 상태 확인: `kubectl get nodes -o wide`
 - [x] 실습용 네임스페이스 생성: `kubectl apply -f 00_podinfo/namespace.yaml`
-- [x] `kubectl diff`용 diff 설정 (Windows): `$env:PATH += ";C:\Program Files\Git\usr\bin"`
+- [x] `kubectl diff`용 diff 확인: `which diff` (리눅스는 기본 설치돼 있음)
 - [x] metrics-server 활성화 (HPA, `kubectl top`에 필요): `minikube addons enable metrics-server`
 - [x] ingress 활성화: `minikube addons enable ingress`
 - [x] 멀티 노드용 스토리지 활성화
@@ -140,7 +140,7 @@
 
 ### [04-ingress](01_multi-tier/04-ingress/guideline.md)
 - [ ] Ingress로 경로별 라우팅 (`/` → frontend, `/api` → backend)
-- [ ] `minikube tunnel`로 외부 접속, 브라우저 화면에 backend 메시지가 섞이는 이유 이해
+- [ ] `minikube ip`로 외부 접속, 브라우저 화면에 backend 메시지가 섞이는 이유 이해
 
 ### [05-networkpolicy](01_multi-tier/05-networkpolicy/guideline.md)
 - [ ] Redis는 backend만 접근 가능하게

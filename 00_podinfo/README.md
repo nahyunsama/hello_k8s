@@ -20,7 +20,7 @@
 | 실습 | 필요한 애드온/도구 |
 |---|---|
 | 03 | `minikube addons enable metrics-server` |
-| 05, 07 | `minikube tunnel` (별도 터미널, 관리자 권한 필요할 수 있음) |
+| 05 | `minikube tunnel` (LoadBalancer용, 별도 터미널, sudo 비밀번호를 물어볼 수 있음) |
 | 07 | `minikube addons enable ingress` |
 | 09 | Helm |
 
@@ -28,19 +28,19 @@
 
 - **폴더마다 독립 실행**: 각 폴더에 그 실습에 필요한 YAML이 전부 들어 있다. 이전 폴더의 YAML을 복사해 와서 새로 배우는 부분만 추가한다.
 - **중복은 일부러 허용**: 폴더끼리 비교하면 단계마다 무엇이 추가됐는지 보인다. 이 중복이 불편해질 때쯤 08 Kustomize와 09 Helm이 왜 필요한지 알게 된다.
-  ```powershell
+  ```bash
   git diff --no-index 01-basic-deploy/deployment.yaml 02-probes/deployment.yaml
   ```
 - **네임스페이스는 공용**: `namespace.yaml`(`lab`)은 이 폴더에 하나만 둔다. 실습 폴더를 지워도 네임스페이스는 남는다.
 
 ## 사용법
 
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
+```bash
+cd ~/program/hello_k8s/00_podinfo
 kubectl apply -f namespace.yaml          # 처음 한 번만
 
-kubectl apply -f 02-probes\              # 실습 폴더 단위로 배포
-kubectl delete -f 02-probes\             # 실습 폴더 단위로 정리
+kubectl apply -f 02-probes/              # 실습 폴더 단위로 배포
+kubectl delete -f 02-probes/             # 실습 폴더 단위로 정리
 
 kubectl delete ns lab                    # 전부 정리
 ```
@@ -49,6 +49,6 @@ kubectl delete ns lab                    # 전부 정리
 
 ## 환경
 
-- minikube 3 nodes (Docker 드라이버, Windows)
+- minikube 3 nodes (Docker 드라이버, Linux)
 - kindnet CNI, kube-proxy iptables 모드
-- `kubectl diff` 사용 시 Git의 diff 필요: `$env:PATH += ";C:\Program Files\Git\usr\bin"`
+- 노드 IP(`192.168.49.x`, `minikube ip`)로 호스트에서 바로 접속된다 (NodePort, Ingress)

@@ -1,8 +1,8 @@
 # 08. Kustomize: 중복된 YAML 정리하기
 
 > 01부터 07까지 폴더마다 `deployment.yaml`을 복사해서 조금씩 고쳤다. 지금 `deployment.yaml`이 몇 개인지 세어 보자.
-> ```powershell
-> Get-ChildItem C:\Users\hamna\Documents\hello_k8s\00_podinfo -Recurse -Filter "deployment*.yaml" | Select-Object FullName
+> ```bash
+> find ~/program/hello_k8s/00_podinfo -name "deployment*.yaml"
 > ```
 > 실무에서도 똑같은 문제가 생긴다. **dev, stage, prod 환경**은 replicas, 이미지 태그, 설정값만 다르고 나머지는 같다. 그걸 매번 복사하면 한 곳을 고칠 때 나머지를 빼먹는다.
 > Kustomize는 **공통 부분(base)은 한 벌만 두고, 환경별로 다른 부분(overlay)만** 따로 적게 해준다.
@@ -26,7 +26,7 @@ base/          ← 공통 원본 (평범한 K8s YAML)
 | **kubectl에 내장** | 따로 설치할 필요 없다. `kubectl apply -k`, `kubectl kustomize` |
 | **결과물 = 평범한 YAML** | `kubectl kustomize`로 최종 YAML을 미리 볼 수 있다 |
 
-```powershell
+```bash
 kubectl version --client      # Kustomize Version: v5.x 가 같이 나온다
 ```
 
@@ -60,13 +60,13 @@ kubectl version --client      # Kustomize Version: v5.x 가 같이 나온다
 ```
 
 ### 폴더 만들고 복사
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
-kubectl delete -f 07-ingress\ --ignore-not-found
+```bash
+cd ~/program/hello_k8s/00_podinfo
+kubectl delete -f 07-ingress/ --ignore-not-found
 cd 08-kustomize
-New-Item -ItemType Directory -Force base, overlays\dev, overlays\prod
-Copy-Item ..\02-probes\deployment.yaml base\
-Copy-Item ..\02-probes\service.yaml base\
+mkdir -p base overlays/dev overlays/prod
+cp ../02-probes/deployment.yaml base/
+cp ../02-probes/service.yaml base/
 ```
 > ⚠️ 02에서 넣은 `command: ["sh", "-c", ... sleep 30 ...]` 줄이 남아 있다면 지운다.
 
@@ -106,7 +106,7 @@ configMapGenerator:            # ConfigMap을 YAML 없이 만들어 준다
 ```
 
 ### 2-3. 결과 미리 보기
-```powershell
+```bash
 kubectl kustomize base
 ```
 ✅ Deployment, Service, ConfigMap이 합쳐진 YAML이 출력된다. **실제로 apply하지는 않는다.**
@@ -153,14 +153,14 @@ configMapGenerator:
 ```
 
 ### 미리 보기 → 비교 → 적용
-```powershell
+```bash
 kubectl kustomize overlays/dev
 kubectl diff -k overlays/dev
 kubectl apply -k overlays/dev
 kubectl get all,cm -n lab-dev --show-labels
 ```
 ✅ `lab-dev` 네임스페이스에 replicas 1개, `env=dev` 라벨, 메시지 "hello from DEV"인 podinfo가 뜬다.
-```powershell
+```bash
 kubectl port-forward svc/podinfo 8080:80 -n lab-dev
 ```
 http://localhost:8080 → 초록 배경, "hello from DEV"
@@ -233,22 +233,21 @@ patches:                       # 복잡한 변경은 패치 파일로
   - path: patch-resources.yaml
 ```
 
-```powershell
+```bash
 kubectl kustomize overlays/prod
 kubectl apply -k overlays/prod
 kubectl get deploy,pods -n lab-prod -o wide
 ```
 
 ### dev와 prod 비교
-```powershell
-kubectl kustomize overlays/dev  > $env:TEMP\dev.yaml
-kubectl kustomize overlays/prod > $env:TEMP\prod.yaml
-git diff --no-index $env:TEMP\dev.yaml $env:TEMP\prod.yaml
+```bash
+diff -u <(kubectl kustomize overlays/dev) <(kubectl kustomize overlays/prod)
+# 색깔 있게 보고 싶으면: git diff --no-index <(kubectl kustomize overlays/dev) <(kubectl kustomize overlays/prod)
 ```
 ✅ namespace, replicas, image, 메시지, 리소스, 라벨만 다르다. **나머지는 전부 base 한 벌에서 나왔다.**
 
 🔍 **같은 이름(`podinfo`)의 Deployment가 두 개** 떠 있다. 네임스페이스가 다르기 때문이다. 처음에 배운 "이름은 네임스페이스 안에서만 유일하면 된다"를 확인할 수 있다.
-```powershell
+```bash
 kubectl get deploy -A -l app=podinfo
 ```
 
@@ -262,14 +261,14 @@ kubectl get deploy -A -l app=podinfo
 ```yaml
       - PODINFO_UI_MESSAGE=dev changed!
 ```
-```powershell
+```bash
 kubectl diff -k overlays/dev
 ```
 🔍 diff를 보면:
 - **새 ConfigMap**(`podinfo-env-<새해시>`)이 추가된다.
 - Deployment의 `configMapRef.name`이 새 해시로 바뀐다 → **파드 템플릿이 바뀐다.**
 
-```powershell
+```bash
 kubectl apply -k overlays/dev
 kubectl get pods -n lab-dev -w
 ```
@@ -281,7 +280,7 @@ kubectl get pods -n lab-dev -w
 | 값 변경 시 | `rollout restart` 직접 실행 | 자동 롤링 업데이트 |
 | 롤백 | ConfigMap도 따로 되돌려야 함 | 옛 ConfigMap이 남아 있어서 `rollout undo`로 설정까지 같이 롤백 |
 
-```powershell
+```bash
 kubectl get cm -n lab-dev          # 옛 해시의 ConfigMap도 남아 있다
 ```
 > 💡 옛 ConfigMap이 계속 쌓이는 건 단점이다. 주기적으로 정리하거나, 05단계의 Argo CD처럼 prune 기능이 있는 도구를 쓴다.
@@ -304,8 +303,8 @@ patches:
           - name: PODINFO_LEVEL
             value: debug
 ```
-```powershell
-kubectl kustomize overlays/dev | Select-String -Context 0,3 "PODINFO_LEVEL"
+```bash
+kubectl kustomize overlays/dev | grep -A3 "PODINFO_LEVEL"
 ```
 | 방식 | 장점 | 단점 |
 |---|---|---|
@@ -342,7 +341,7 @@ kubectl kustomize overlays/dev | Select-String -Context 0,3 "PODINFO_LEVEL"
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -k overlays/dev
 kubectl delete -k overlays/prod
 ```

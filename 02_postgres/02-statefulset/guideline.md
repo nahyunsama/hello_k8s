@@ -4,7 +4,7 @@
 > DB처럼 **"각자 고유한 이름과 자기 디스크"** 가 필요한 앱을 위한 게 **StatefulSet**이다.
 
 > ⚠️ 01-storage에서 만든 `csi-hostpath-wffc` StorageClass가 필요하다.
-> ```powershell
+> ```bash
 > kubectl get sc csi-hostpath-wffc
 > ```
 
@@ -41,8 +41,8 @@ postgres-0.postgres.db.svc.cluster.local
     ├── postgres-secret.yaml
     └── postgres.yaml        ← Headless Service + StatefulSet
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\02_postgres
+```bash
+cd ~/program/hello_k8s/02_postgres
 kubectl apply -f namespace.yaml
 cd 02-statefulset
 ```
@@ -136,7 +136,7 @@ spec:
 ```
 > 💡 **왜 `PGDATA`를 하위 폴더로?** 디스크를 마운트하면 그 폴더에 `lost+found` 같은 파일이 들어 있는 경우가 있다. PostgreSQL은 데이터 폴더가 비어 있지 않으면 초기화를 거부한다. 그래서 하위 폴더를 쓰는 게 관례다.
 
-```powershell
+```bash
 kubectl apply -f .
 kubectl get pods,pvc -n db -w        # postgres-0 Running, data-postgres-0 Bound가 되면 Ctrl+C
 ```
@@ -148,7 +148,7 @@ kubectl get pods,pvc -n db -w        # postgres-0 Running, data-postgres-0 Bound
 
 ## Step 4. 데이터 넣고, 파드 지우고, 확인
 
-```powershell
+```bash
 kubectl exec -it postgres-0 -n db -- psql -U postgres
 ```
 psql 안에서:
@@ -159,11 +159,11 @@ SELECT * FROM memo;
 \q
 ```
 파드를 지운다.
-```powershell
+```bash
 kubectl delete pod postgres-0 -n db
 kubectl get pods -n db -w            # 같은 이름 postgres-0으로 다시 뜬다
 ```
-```powershell
+```bash
 kubectl exec postgres-0 -n db -- psql -U postgres -c "SELECT * FROM memo;"
 ```
 ✅ 데이터가 그대로 있다. 새 `postgres-0`이 **같은 PVC(`data-postgres-0`)** 를 다시 붙였기 때문이다.
@@ -173,7 +173,7 @@ kubectl exec postgres-0 -n db -- psql -U postgres -c "SELECT * FROM memo;"
 ## Step 5. 파드별 DNS로 접속하기
 
 다른 파드에서 접속해 보자.
-```powershell
+```bash
 kubectl run psql-client -n db --image=postgres:17-alpine --rm -it --restart=Never --env=PGPASSWORD=pgpass123 -- sh
 ```
 클라이언트 안에서:
@@ -190,7 +190,7 @@ exit
 
 ## Step 6. 실습: replica를 2로 늘리면? ⭐
 
-```powershell
+```bash
 kubectl scale sts postgres -n db --replicas=2
 kubectl get pods,pvc -n db -w
 ```
@@ -198,7 +198,7 @@ kubectl get pods,pvc -n db -w
 - `postgres-1`은 `postgres-0`이 Ready인 상태에서 **그다음에** 만들어진다 (순서 보장).
 - `data-postgres-1`이라는 **새 PVC**가 생긴다.
 
-```powershell
+```bash
 kubectl get pods -n db -o wide
 kubectl exec postgres-1 -n db -- psql -U postgres -c "SELECT * FROM memo;"
 ```
@@ -221,7 +221,7 @@ kubectl exec postgres-1 -n db -- psql -U postgres -c "SELECT * FROM memo;"
 → 그래서 **Operator**가 필요하다. [03-cloudnativepg](../03-cloudnativepg/guideline.md)에서 해결한다.
 
 ### 축소하면 PVC는?
-```powershell
+```bash
 kubectl scale sts postgres -n db --replicas=1
 kubectl get pods,pvc -n db
 ```
@@ -232,7 +232,7 @@ kubectl get pods,pvc -n db
 ## Step 7. (보너스) 노드 점검(drain)과 StatefulSet
 
 `postgres-0`이 떠 있는 노드를 drain하면 어떻게 될까?
-```powershell
+```bash
 kubectl get pod postgres-0 -n db -o wide         # 노드 확인
 kubectl drain <그노드> --ignore-daemonsets --delete-emptydir-data
 kubectl get pods -n db -o wide
@@ -241,7 +241,7 @@ kubectl describe pod postgres-0 -n db
 ❓ 01-storage에서 배운 것(PV가 노드에 묶임)을 생각하면 결과를 예상할 수 있다.
 
 ✅ `postgres-0`은 쫓겨났지만 **다른 노드에 뜰 수 없어서 `Pending`** 이다. PV가 그 노드에만 있기 때문이다. **점검이 끝날 때까지 DB가 멈춘다.**
-```powershell
+```bash
 kubectl uncordon <그노드>
 kubectl get pods -n db -w                        # 다시 Running
 ```
@@ -261,7 +261,7 @@ kubectl get pods -n db -w                        # 다시 Running
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f .
 kubectl get pvc -n db                 # StatefulSet을 지워도 PVC는 남는다!
 kubectl delete pvc --all -n db

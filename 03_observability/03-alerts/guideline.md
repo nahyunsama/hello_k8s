@@ -40,12 +40,12 @@ PrometheusRule (조건)
     ├── guideline.md
     └── podinfo-rules.yaml
 ```
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\03_observability\03-alerts
+```bash
+cd ~/program/hello_k8s/03_observability/03-alerts
 kubectl get deploy,servicemonitor -n lab       # 02의 podinfo, ServiceMonitor 확인
 ```
 Prometheus가 고르는 규칙 조건부터 확인하자. 02의 함정을 기억한다면:
-```powershell
+```bash
 kubectl get prometheus -n monitoring -o jsonpath='{.items[0].spec.ruleSelector}'
 ```
 ✅ `{"matchLabels":{"release":"monitoring"}}`. 규칙에도 **같은 라벨**이 필요하다.
@@ -98,7 +98,7 @@ spec:
 | `labels.severity` | 알림 등급. Alertmanager에서 등급별로 보낼 곳을 나눌 때 쓴다 |
 | `annotations` | 사람이 읽을 설명. `{{ $labels.xxx }}`, `{{ $value }}`로 실제 값을 넣는다 |
 
-```powershell
+```bash
 kubectl apply -f podinfo-rules.yaml
 kubectl get prometheusrule -n lab
 ```
@@ -112,7 +112,7 @@ kubectl get prometheusrule -n lab
 
 > ⚠️ podinfo Deployment에 **readinessProbe가 있어야** 이 실습이 된다. 02에서 `01-basic-deploy`를 복사했다면 02-probes 가이드의 readinessProbe 블록을 추가하고 apply하자.
 
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=2
 kubectl rollout status deploy/podinfo -n lab
 kubectl get pods -n lab -l app=podinfo -o wide       # 파드 IP 하나 확인
@@ -127,7 +127,7 @@ Prometheus UI의 **Alerts** 화면을 새로고침하면서 관찰하자.
 4. Alertmanager UI(http://localhost:9093)에 알림이 도착. `summary`, `description`에 실제 값이 들어가 있다.
 
 ### 복구 → Resolved
-```powershell
+```bash
 kubectl run curl -n lab --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- curl -s -X POST http://<파드IP>:9898/readyz/enable
 ```
 ✅ 잠시 뒤 Prometheus Alerts에서 Inactive로 돌아가고, Alertmanager에서도 사라진다.
@@ -136,7 +136,7 @@ kubectl run curl -n lab --image=curlimages/curl:8.10.1 --rm -it --restart=Never 
 
 ## Step 4. 실습 ② 에러율 알림
 
-```powershell
+```bash
 kubectl scale deploy podinfo -n lab --replicas=3
 # 정상 트래픽
 kubectl create deployment load -n lab --image=busybox:1.36 -- sh -c "while true; do wget -q -O- http://podinfo > /dev/null; sleep 0.5; done"
@@ -152,7 +152,7 @@ sum(rate(http_requests_total{namespace="lab", status=~"5.."}[1m])) / sum(rate(ht
 ❓ Alertmanager에서 알림의 `description`을 보자. `humanizePercentage`가 어떤 모양으로 바꿔줬나?
 
 ### 에러 멈추기
-```powershell
+```bash
 kubectl delete deploy load-error -n lab
 ```
 ❓ 에러를 멈췄는데 알림이 **바로** 꺼지지 않는다. 약 **1분 반~2분** 뒤에야 Inactive가 된다. 왜일까? (힌트: `rate(...[1m])`)
@@ -210,10 +210,10 @@ alertmanager:
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete deploy load load-error -n lab --ignore-not-found
 kubectl delete -f podinfo-rules.yaml
-kubectl delete -f ..\02-servicemonitor\
+kubectl delete -f ../02-servicemonitor/
 # 모니터링 스택까지 전부 지우려면 01-install의 정리 참고
 ```
 

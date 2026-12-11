@@ -41,7 +41,7 @@ spec:         # "이렇게 되길 원한다" (원하는 상태)
 > 💡 필드가 뭔지 궁금하면 `kubectl explain deployment.spec`, `kubectl explain deployment.spec.template.spec.containers`처럼 확인할 수 있다.
 
 ### 현재 상태 확인
-```powershell
+```bash
 kubectl get nodes
 kubectl get ns
 ```
@@ -64,8 +64,8 @@ metadata:
 **왜 상위 폴더에?** 모든 podinfo 실습(01, 02, ...)이 같은 `lab` 네임스페이스를 쓴다. 실습 폴더에서 `kubectl delete -f .`을 해도 네임스페이스는 남아서 다음 실습으로 바로 넘어갈 수 있다.
 
 ### 적용 & 확인
-```powershell
-cd C:\Users\hamna\Documents\hello_k8s\00_podinfo
+```bash
+cd ~/program/hello_k8s/00_podinfo
 kubectl apply -f namespace.yaml
 kubectl get ns
 cd 01-basic-deploy     # 이후 Step은 이 폴더에서 진행
@@ -138,13 +138,13 @@ spec:
 > 💡 라벨(`app: podinfo`)은 K8s의 핵심 연결고리다. Deployment는 라벨로 파드를 찾고, Service도 라벨로 파드를 찾는다.
 
 ### 적용 전 문법 검사 (선택)
-```powershell
+```bash
 kubectl apply -f deployment.yaml --dry-run=server
 ```
 에러가 없으면 `(server dry run)`이라고 나온다. 오타가 있으면 여기서 몇 번째 줄인지 알려준다.
 
 ### 적용 & 확인
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl rollout status deploy/podinfo -n lab
 kubectl get deploy,rs,pods -n lab -o wide
@@ -194,7 +194,7 @@ spec:
 | `targetPort: http` | 파드의 포트. Deployment에서 이름 붙인 `http`(9898)를 가리킨다 |
 
 ### 적용 & 확인
-```powershell
+```bash
 kubectl apply -f service.yaml
 kubectl get svc -n lab
 kubectl get endpointslices -n lab
@@ -207,7 +207,7 @@ kubectl get endpointslices -n lab
 ## Step 4. 동작 확인
 
 ### 4-1. 클러스터 내부에서 로드밸런싱 확인
-```powershell
+```bash
 kubectl run curl -n lab --image=curlimages/curl:8.10.1 --rm -it --restart=Never -- sh
 ```
 curl 파드 안의 셸에 들어가면:
@@ -222,7 +222,7 @@ exit
 
 ### 4-2. 브라우저로 접속
 **새 터미널**을 열고:
-```powershell
+```bash
 kubectl port-forward svc/podinfo 8080:80 -n lab
 ```
 → http://localhost:8080 접속하면 "hello k8s!" 메시지가 보인다. 종료는 `Ctrl+C`.
@@ -232,7 +232,7 @@ kubectl port-forward svc/podinfo 8080:80 -n lab
 ## Step 5. 실습
 
 ### 5-1. 자가 치유(Self-healing)
-```powershell
+```bash
 # 터미널 A: 실시간 관찰
 kubectl get pods -n lab -w
 
@@ -242,7 +242,7 @@ kubectl delete pod <파드이름> -n lab
 ✅ 삭제하자마자 새 파드가 생긴다. ReplicaSet이 "3개 유지" 약속을 지키는 것이다.
 
 ### 5-2. 스케일링
-```powershell
+```bash
 kubectl scale deploy podinfo --replicas=6 -n lab
 kubectl get pods -n lab -o wide
 kubectl scale deploy podinfo --replicas=3 -n lab
@@ -251,14 +251,14 @@ kubectl scale deploy podinfo --replicas=3 -n lab
 
 ### 5-3. 설정 바꾸기 (선언형 방식)
 `deployment.yaml`에서 `PODINFO_UI_MESSAGE` 값을 원하는 문구로 고친 뒤:
-```powershell
+```bash
 kubectl apply -f deployment.yaml
 kubectl get pods -n lab -w
 ```
 ✅ 파드가 하나씩 교체되는 것(롤링 업데이트)을 볼 수 있다. 브라우저를 새로고침해서 바뀐 문구를 확인하자. port-forward는 다시 실행해야 할 수 있다.
 
 ### 5-4. 롤링 업데이트 & 롤백
-```powershell
+```bash
 kubectl set image deploy/podinfo podinfo=ghcr.io/stefanprodan/podinfo:6.7.0 -n lab
 kubectl rollout status deploy/podinfo -n lab
 kubectl get rs -n lab
@@ -270,7 +270,7 @@ kubectl get rs -n lab
 🔍 ReplicaSet이 버전마다 하나씩 남아 있다. 롤백하면 이전 ReplicaSet이 다시 3개로 늘어난다.
 
 ### 5-5. 일부러 망가뜨리기 (트러블슈팅)
-```powershell
+```bash
 kubectl set image deploy/podinfo podinfo=ghcr.io/stefanprodan/podinfo:nope -n lab
 kubectl get pods -n lab
 kubectl describe pod <새로생긴파드이름> -n lab
@@ -279,7 +279,7 @@ kubectl describe pod <새로생긴파드이름> -n lab
 ❓ **생각해보기**: 새 파드가 실패하는 동안 기존 파드는 왜 살아 있을까? (힌트: `kubectl explain deployment.spec.strategy.rollingUpdate`)
 
 복구:
-```powershell
+```bash
 kubectl rollout undo deploy/podinfo -n lab
 ```
 
@@ -297,7 +297,7 @@ kubectl rollout undo deploy/podinfo -n lab
 | 엔드포인트가 비어 있음 | Service `selector`와 파드 라벨 불일치 |
 
 ### 디버깅 3종 세트
-```powershell
+```bash
 kubectl get pods -n lab                 # 상태 보기
 kubectl describe pod <이름> -n lab      # Events 보기
 kubectl logs <이름> -n lab              # 앱 로그 보기
@@ -306,7 +306,7 @@ kubectl logs <이름> -n lab              # 앱 로그 보기
 ---
 
 ## 🧹 정리
-```powershell
+```bash
 kubectl delete -f .        # 이 실습의 리소스만 삭제 (lab 네임스페이스는 유지)
 # 전부 지우고 싶다면
 kubectl delete ns lab

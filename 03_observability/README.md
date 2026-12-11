@@ -36,7 +36,7 @@
 ## 필요한 것
 - Helm
 - 노드 메모리 여유. 설치하면 **노드 전체에서 약 1.5~2Gi**를 더 쓴다. 다른 실습(특히 02_postgres의 CNPG)은 정리하고 시작하자.
-  ```powershell
+  ```bash
   kubectl top nodes
   ```
 - 실습 앱: 00_podinfo/02-probes의 podinfo를 `lab` 네임스페이스에 띄워서 쓴다 (02에서 안내).
