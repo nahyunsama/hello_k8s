@@ -190,6 +190,15 @@ exit
 ```
 ❓ frontend는 살아 있을까? `/echo`는 어떤 응답을 줄까?
 
+```bash
+~ $ curl -s -w " [%{http_code}]\n" http://frontend/api/info | tail -1     # frontend 자체는?
+} [200]
+~ $ curl -s -w " [%{http_code}]\n" -X POST -d "hi" http://frontend/echo   # backend 호출은?
+[
+  "backend http://backend:9898/echo call failed Post \"http://backend:9898/echo\": dial tcp 10.105.135.66:9898: connect: connection refused"
+] [200]
+```
+
 🔍 frontend 파드는 멀쩡히 `Running`이고 `1/1`이다. readiness probe(`/readyz`)는 **자기 자신만** 검사하기 때문이다. 그런데 사용자 입장에서는 기능이 망가졌다.
 
 > 💡 **"readiness에 backend 연결 검사를 넣으면 되지 않나?"** 그러면 backend가 죽는 순간 **frontend까지 전부 Not Ready**가 돼서 화면 전체가 안 나온다. 일부 기능만 안 되는 게 나은지, 전체를 막는 게 나은지는 앱마다 판단해야 한다. 보통은 readiness에 외부 의존성을 넣지 않고, 모니터링과 알림(03_observability)으로 잡는다.
@@ -212,11 +221,11 @@ kubectl scale deploy backend -n shop --replicas=2
 ---
 
 ## ✅ 체크리스트
-- [ ] frontend 배포, 3계층 완성 (`kubectl get all -n shop`)
-- [ ] frontend `/echo` → backend 체인, 응답이 배열로 오는 것 확인
-- [ ] backend debug 로그로 frontend가 보낸 요청 확인 (`user-agent`, `remote` IP)
-- [ ] `--prefix`로 어느 backend 파드가 받았는지 확인
-- [ ] backend를 0개로 → frontend는 Ready인데 기능은 망가지는 것 확인
+- [x] frontend 배포, 3계층 완성 (`kubectl get all -n shop`)
+- [x] frontend `/echo` → backend 체인, 응답이 배열로 오는 것 확인
+- [x] backend debug 로그로 frontend가 보낸 요청 확인 (`user-agent`, `remote` IP)
+- [x] `--prefix`로 어느 backend 파드가 받았는지 확인
+- [x] backend를 0개로 → frontend는 Ready인데 기능은 망가지는 것 확인
 
 ## 다음 단계
 ➡️ [04-ingress](../04-ingress/guideline.md): 외부에서 `/`는 frontend로, `/api`는 backend로
