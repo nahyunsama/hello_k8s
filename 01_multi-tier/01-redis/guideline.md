@@ -231,13 +231,13 @@ kubectl exec deploy/redis -n shop -- redis-cli --no-auth-warning -a redispass123
 ---
 
 ## ✅ 체크리스트
-- [ ] `shop` 네임스페이스 생성
-- [ ] Secret(비밀번호), ConfigMap(redis.conf) 작성
-- [ ] `$(REDIS_PASSWORD)`로 Secret 값을 실행 인자에 넣기
-- [ ] tcpSocket readinessProbe
-- [ ] 설정 적용, 비밀번호 동작 확인
-- [ ] 다른 파드에서 `redis`, `redis.shop.svc.cluster.local`로 접속
-- [ ] 파드를 지우면 데이터가 사라지는 것 확인
+- [x] `shop` 네임스페이스 생성
+- [x] Secret(비밀번호), ConfigMap(redis.conf) 작성
+- [x] `$(REDIS_PASSWORD)`로 Secret 값을 실행 인자에 넣기
+- [x] tcpSocket readinessProbe
+- [x] 설정 적용, 비밀번호 동작 확인
+- [x] 다른 파드에서 `redis`, `redis.shop.svc.cluster.local`로 접속
+- [x] 파드를 지우면 데이터가 사라지는 것 확인
 
 ## 다음 단계
 ➡️ [02-backend](../02-backend/guideline.md): backend가 Redis를 캐시로 쓰게 만들기 (**Redis는 지우지 말고 그대로 둔다**)
