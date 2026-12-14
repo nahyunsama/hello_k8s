@@ -233,12 +233,12 @@ kubectl rollout status deploy/backend -n shop
 ---
 
 ## ✅ 체크리스트
-- [ ] env 안에서 `$(REDIS_PASSWORD)` 참조 (순서 주의)
-- [ ] `POST /cache`로 저장, `GET /cache`로 읽기
-- [ ] backend 파드가 2개여도 같은 값이 나오는 이유 이해
-- [ ] `redis-cli`로 Redis에 저장된 키 확인
-- [ ] 로그에 비밀번호가 찍히는 것 확인
-- [ ] Secret을 바꿔도 다른 앱은 자동 반영 안 되는 것 확인
+- [x] env 안에서 `$(REDIS_PASSWORD)` 참조 (순서 주의)
+- [x] `POST /cache`로 저장, `GET /cache`로 읽기
+- [x] backend 파드가 2개여도 같은 값이 나오는 이유 이해
+- [x] `redis-cli`로 Redis에 저장된 키 확인
+- [x] 로그에 비밀번호가 찍히는 것 확인
+- [x] Secret을 바꿔도 다른 앱은 자동 반영 안 되는 것 확인
 
 ## 다음 단계
 ➡️ [03-frontend](../03-frontend/guideline.md): frontend가 backend를 부르도록 연결하기
