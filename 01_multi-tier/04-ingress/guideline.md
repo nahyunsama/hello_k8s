@@ -153,13 +153,13 @@ kubectl get svc -n ingress-nginx
 192.168.49.2:80 (minikube 노드의 hostPort, `minikube ip`)
   │
   ▼
-ingress-nginx-controller 파드 (노드: ______)
-  │ Host=shop.local, path=/api/info → Service: ______
+ingress-nginx-controller 파드 (노드: minikube, kubectl get pods -n ingress-nginx -o wide)
+  │ Host=shop.local, path=/api/info → Service: backend
   ▼
-backend 파드 IP: ______ (노드: ______)
+backend 파드 IP: 10.244.1.3, 10.244.2.3 (노드: minikube-m02, minikube-m03)
   │ (캐시 요청이면) Service: redis
   ▼
-redis 파드 IP: ______
+redis 파드 IP: 10.244.1.4
 ```
 > 💡 ingress-nginx는 Service의 ClusterIP를 거치지 않고 **엔드포인트(파드 IP)로 바로** 보낸다. 그래서 `kubectl get endpointslices`의 IP가 실제 목적지다.
 
@@ -186,11 +186,11 @@ kubectl delete ns shop
 ---
 
 ## ✅ 체크리스트
-- [ ] `/api` → backend, `/` → frontend Ingress 작성
-- [ ] `curl -H "Host: shop.local" http://$(minikube ip)/...`로 경로별 응답 확인
-- [ ] `/api`, `/apix` 경로 매칭 결과 예상하고 확인
-- [ ] 브라우저 접속, 화면 속 메시지가 backend인 이유 이해 (F12 Network 탭)
-- [ ] 트래픽 흐름 그림 빈칸 채우기
+- [x] `/api` → backend, `/` → frontend Ingress 작성
+- [x] `curl -H "Host: shop.local" http://$(minikube ip)/...`로 경로별 응답 확인
+- [x] `/api`, `/apix` 경로 매칭 결과 예상하고 확인
+- [x] 브라우저 접속, 화면 속 메시지가 backend인 이유 이해 (F12 Network 탭)
+- [x] 트래픽 흐름 그림 빈칸 채우기
 
 ## 다음 단계
 ➡️ [05-networkpolicy](../05-networkpolicy/guideline.md): "redis는 backend만 접근 가능"하게 네트워크 막기
