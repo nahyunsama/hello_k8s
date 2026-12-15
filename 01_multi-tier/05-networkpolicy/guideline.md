@@ -4,7 +4,62 @@
 > 비밀번호가 있긴 하지만, 02에서 봤듯이 로그 하나로 비밀번호가 새어 나갈 수 있다.
 > **네트워크 단에서** "Redis는 backend만", "backend는 frontend와 Ingress만" 접근하도록 막아보자.
 
-> ⚠️ 01~04가 떠 있어야 한다.
+> ⚠️ 01~04가 떠 있어야 한다. 04에서 `kubectl delete ns shop`으로 정리했다면 아래 **Step 0**부터 한다.
+
+---
+
+## Step 0. 01~04 다시 띄우기 (정리했다면)
+
+이미 떠 있는지 먼저 확인한다.
+```bash
+kubectl get deploy,svc,ingress -n shop
+```
+`No resources found` 또는 `namespaces "shop" not found`가 나오면 순서대로 다시 올린다. **순서가 중요하다.** backend는 Redis의 Secret(`redis-auth`)을 참조하고, frontend는 backend를, Ingress는 두 Service를 가리킨다.
+
+```bash
+cd ~/program/hello_k8s/01_multi-tier
+
+# 0) 네임스페이스
+kubectl apply -f namespace.yaml
+
+# 1) Redis: ConfigMap, Secret, Deployment, Service
+kubectl apply -f 01-redis/
+kubectl rollout status deploy/redis -n shop
+
+# 2) backend (Redis 캐시 사용)
+kubectl apply -f 02-backend/
+kubectl rollout status deploy/backend -n shop
+
+# 3) frontend (backend 호출)
+kubectl apply -f 03-frontend/
+kubectl rollout status deploy/frontend -n shop
+
+# 4) Ingress (ingress 애드온이 켜져 있어야 한다)
+minikube addons enable ingress
+kubectl get pods -n ingress-nginx          # controller 파드가 Running인지 확인
+kubectl apply -f 04-ingress/
+```
+> 💡 `kubectl apply -f <폴더>/`는 폴더 안의 `.yaml`만 적용한다. `guideline.md`는 무시되니 걱정하지 않아도 된다.
+
+> 💡 실습 중에 `kubectl scale`, `kubectl set env`처럼 명령으로 바꾼 값은 YAML에 없으니 다시 띄우면 YAML 기준(backend 2개, frontend 2개, 디버그 로그 꺼짐)으로 돌아온다.
+
+### 다시 떴는지 확인
+```bash
+kubectl get pods,svc,ingress -n shop
+```
+✅ redis 1개, backend 2개, frontend 2개가 모두 `Running`, `READY 1/1`이고 Ingress `shop`에 ADDRESS가 붙어 있으면 된다. (ADDRESS는 30초쯤 걸릴 수 있다.)
+
+```bash
+curl -s -H "Host: shop.local" http://$(minikube ip)/ | grep message
+curl -s -H "Host: shop.local" http://$(minikube ip)/api/info | grep message
+curl -s -X POST -d "hello again" -H "Host: shop.local" http://$(minikube ip)/api/echo
+```
+✅ frontend, backend 메시지와 echo 응답이 나오면 01~04 상태로 복구된 것이다.
+
+`/etc/hosts`의 `shop.local` 줄도 지웠다면 브라우저용으로 다시 추가한다. (위 `curl -H "Host: ..."`는 이것 없이도 된다.)
+```bash
+getent hosts shop.local || echo "$(minikube ip) shop.local" | sudo tee -a /etc/hosts
+```
 
 ---
 
