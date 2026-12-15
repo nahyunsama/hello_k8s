@@ -102,7 +102,8 @@ K8s는 기본으로 **모든 파드끼리 통신이 가능**하다. 00_podinfo�
     ├── 00-default-deny.yaml
     ├── 01-allow-redis.yaml
     ├── 02-allow-backend.yaml
-    └── 03-allow-frontend.yaml
+    ├── 03-allow-frontend.yaml
+    └── 04-egress-frontend.yaml   # Step 4 (참고)
 ```
 ```bash
 cd ~/program/hello_k8s/01_multi-tier/05-networkpolicy
@@ -310,11 +311,22 @@ NetworkPolicy에서 가장 흔한 실수다. 들여쓰기 하나로 정책이 �
 지금까지는 **들어오는** 트래픽만 막았다. **나가는** 트래픽(Egress)도 막을 수 있다. 예: "frontend는 backend 말고는 아무 데도 못 나감"
 
 ⚠️ Egress를 막으면 **DNS(kube-system의 CoreDNS, 53번 포트)** 도 막힌다. 그러면 `backend`라는 이름조차 찾을 수 없다. 그래서 Egress 정책에는 항상 DNS 허용을 같이 넣는다.
+
+📄 `04-egress-frontend.yaml`
 ```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-egress
+  namespace: shop
+spec:
+  podSelector:                  # 이 정책이 적용되는 파드: frontend
+    matchLabels:
+      app: frontend
   policyTypes:
-    - Egress
+    - Egress                    # 나가는 트래픽만 제한 (들어오는 건 03-allow-frontend가 담당)
   egress:
-    - to:
+    - to:                       # ① DNS: kube-system의 CoreDNS
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
@@ -323,14 +335,47 @@ NetworkPolicy에서 가장 흔한 실수다. 들여쓰기 하나로 정책이 �
           protocol: UDP
         - port: 53
           protocol: TCP
-    - to:
+    - to:                       # ② backend 파드 (같은 네임스페이스)
         - podSelector:
             matchLabels:
               app: backend
       ports:
-        - port: 9898
+        - port: 9898            # ⚠️ 여기도 Service 포트(80)가 아니라 파드 포트
 ```
-직접 해보고 싶다면 `04-egress-frontend.yaml`로 만들어서 frontend에 적용해 보자. frontend에서 인터넷(`wget -qO- -T 3 https://example.com`)이 막히는지 확인할 수 있다.
+> 💡 `egress` 리스트의 두 항목(`- to:`)은 **OR**다. "DNS로 가는 것" **또는** "backend 9898로 가는 것"만 허용되고 나머지는 전부 차단된다.
+
+```bash
+kubectl apply -f 04-egress-frontend.yaml
+kubectl get networkpolicy -n shop
+testall
+```
+✅ 예상 결과 (Step 3와 같다)
+```
+frontend   → redis 6379         : BLOCKED    ← 이제 Ingress(redis 쪽)와 Egress(frontend 쪽) 양쪽에서 막힘
+frontend   → backend 9898       : OPEN       ← Egress에서 허용한 길
+backend    → redis 6379         : OPEN
+backend    → frontend 80        : BLOCKED
+```
+
+frontend에서 인터넷으로 나가 보자.
+```bash
+kubectl exec deploy/frontend -n shop -- wget -qO- -T 3 https://example.com ; echo "exit: $?"
+```
+✅ 타임아웃으로 실패한다(exit 0이 아님). DNS 조회는 되지만 example.com으로 나가는 길이 없다.
+
+외부 접속과 frontend → backend 호출은 그대로 되는지 확인한다.
+```bash
+curl -s -H "Host: shop.local" http://$(minikube ip)/ | grep message
+curl -s -H "Host: shop.local" http://$(minikube ip)/api/info | grep message
+kubectl exec deploy/frontend -n shop -- wget -qO- -T 3 http://backend:9898/version
+```
+✅ 전부 동작한다.
+
+### ❓ 생각해보기: DNS 허용(①)을 빼면?
+②만 남기고 적용해 보면 `wget http://backend:9898`이 `bad address 'backend'`로 실패한다. 이름을 IP로 바꾸는 DNS 질의 자체가 막혔기 때문이다. 정책을 원래대로 되돌린다.
+```bash
+kubectl apply -f 04-egress-frontend.yaml
+```
 
 ---
 
@@ -358,15 +403,15 @@ kubectl delete ns shop
 ---
 
 ## ✅ 체크리스트
-- [ ] `testall` 함수로 현재 상태(전부 OPEN) 확인
-- [ ] ① Redis를 backend만 접근 가능하게
-- [ ] ① 라벨만 붙이면 우회되는 것 확인 (NetworkPolicy는 라벨을 믿는다)
-- [ ] ② Default Deny → 외부 접속까지 막히는 것 확인
-- [ ] ② probe는 막히지 않아서 Ready인 것 확인
-- [ ] ② backend, frontend 허용 정책으로 필요한 길만 열기
-- [ ] ② 정책 `port`는 파드 포트라는 것 이해
-- [ ] ❓ `from` 들여쓰기 AND/OR 차이
-- [ ] (참고) Egress + DNS 허용
+- [x] `testall` 함수로 현재 상태(전부 OPEN) 확인
+- [x] ① Redis를 backend만 접근 가능하게
+- [x] ① 라벨만 붙이면 우회되는 것 확인 (NetworkPolicy는 라벨을 믿는다)
+- [x] ② Default Deny → 외부 접속까지 막히는 것 확인
+- [x] ② probe는 막히지 않아서 Ready인 것 확인
+- [x] ② backend, frontend 허용 정책으로 필요한 길만 열기
+- [x] ② 정책 `port`는 파드 포트라는 것 이해
+- [x] ❓ `from` 들여쓰기 AND/OR 차이
+- [x] (참고) Egress + DNS 허용
 
 ## 🎉 01_multi-tier 완료!
 ➡️ 다음은 [02_postgres](../../02_postgres/README.md): 데이터가 사라지면 안 되는 앱 (StatefulSet, PVC)
