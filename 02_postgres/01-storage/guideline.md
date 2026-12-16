@@ -325,12 +325,12 @@ kubectl get pv                             # db 관련 PV가 없는지 확인
 ---
 
 ## ✅ 체크리스트
-- [ ] 스토리지 애드온 켜고 `csi-hostpath-sc` 확인
-- [ ] PVC를 만들면 PV가 자동으로 생기는 것 확인
-- [ ] 파드를 지워도 데이터가 남는 것 확인
-- [ ] PV의 nodeAffinity 확인 → 다른 노드로 보낸 파드가 Pending
-- [ ] Immediate vs WaitForFirstConsumer 차이 확인
-- [ ] PVC 삭제 → PV와 데이터도 삭제되는 것 확인
+- [x] 스토리지 애드온 켜고 `csi-hostpath-sc` 확인
+- [x] PVC를 만들면 PV가 자동으로 생기는 것 확인
+- [x] 파드를 지워도 데이터가 남는 것 확인
+- [x] PV의 nodeAffinity 확인 → 다른 노드로 보낸 파드가 Pending
+- [x] Immediate vs WaitForFirstConsumer 차이 확인
+- [x] PVC 삭제 → PV와 데이터도 삭제되는 것 확인
 
 ## 다음 단계
 ➡️ [02-statefulset](../02-statefulset/guideline.md): PostgreSQL을 StatefulSet으로
