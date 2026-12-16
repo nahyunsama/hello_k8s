@@ -23,11 +23,11 @@ shop.local/api/* ──────▶   │                                    
 
 | # | 폴더 | 주제 | 상태 |
 |---|---|---|---|
-| 01 | [01-redis](01-redis/guideline.md) | Redis 배포, Secret으로 비밀번호, ConfigMap으로 설정 파일 | ⬜ |
-| 02 | [02-backend](02-backend/guideline.md) | backend가 Service DNS로 Redis에 연결, 캐시 API | ⬜ |
-| 03 | [03-frontend](03-frontend/guideline.md) | frontend → backend 호출 체인, 로그로 추적 | ⬜ |
-| 04 | [04-ingress](04-ingress/guideline.md) | `/` → frontend, `/api` → backend 경로 라우팅 | ⬜ |
-| 05 | [05-networkpolicy](05-networkpolicy/guideline.md) | "redis는 backend만 접근 가능" 네트워크 차단 | ⬜ |
+| 01 | [01-redis](01-redis/guideline.md) | Redis 배포, Secret으로 비밀번호, ConfigMap으로 설정 파일 | ✅ |
+| 02 | [02-backend](02-backend/guideline.md) | backend가 Service DNS로 Redis에 연결, 캐시 API | ✅ |
+| 03 | [03-frontend](03-frontend/guideline.md) | frontend → backend 호출 체인, 로그로 추적 | ✅ |
+| 04 | [04-ingress](04-ingress/guideline.md) | `/` → frontend, `/api` → backend 경로 라우팅 | ✅ |
+| 05 | [05-networkpolicy](05-networkpolicy/guideline.md) | "redis는 backend만 접근 가능" 네트워크 차단 | ✅ |
 
 ## 00_podinfo와 다른 점 ⚠️
 

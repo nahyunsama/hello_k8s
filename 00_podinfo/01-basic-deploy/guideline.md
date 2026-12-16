@@ -315,16 +315,16 @@ kubectl delete ns lab
 ---
 
 ## ✅ 체크리스트
-- [ ] namespace.yaml 작성 및 apply
-- [ ] deployment.yaml 작성 및 apply, 파드 3개 Running 확인
-- [ ] service.yaml 작성 및 apply, 엔드포인트 3개 확인
-- [ ] curl로 로드밸런싱 확인
-- [ ] 브라우저 접속 (port-forward)
-- [ ] 자가 치유 실습
-- [ ] 스케일링 + ❓ 질문 답해보기
-- [ ] 설정 변경 (apply)
-- [ ] 롤링 업데이트 & 롤백
-- [ ] 망가뜨리고 고치기 + ❓ 질문 답해보기
+- [x] namespace.yaml 작성 및 apply
+- [x] deployment.yaml 작성 및 apply, 파드 3개 Running 확인
+- [x] service.yaml 작성 및 apply, 엔드포인트 3개 확인
+- [x] curl로 로드밸런싱 확인
+- [x] 브라우저 접속 (port-forward)
+- [x] 자가 치유 실습
+- [x] 스케일링 + ❓ 질문 답해보기
+- [x] 설정 변경 (apply)
+- [x] 롤링 업데이트 & 롤백
+- [x] 망가뜨리고 고치기 + ❓ 질문 답해보기
 
 ## 다음 단계
 ➡️ [02-probes](../02-probes/guideline.md): readiness/liveness/startup probe로 "고장 난 버전이 배포되는 것" 막기

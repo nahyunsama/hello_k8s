@@ -11,14 +11,14 @@
 
 | 단계 | 주제 | 폴더 | 상태 |
 |---|---|---|---|
-| 0 | 사전 준비 | - | 🟡 진행 중 |
-| 1 | 상태 없는 앱 (podinfo) | [00_podinfo](00_podinfo/README.md) 01~05, 07, 09 | 🟡 진행 중 |
-| 2 | 멀티 노드 실습 ⭐ | [00_podinfo/06-scheduling](00_podinfo/06-scheduling/guideline.md) | ⬜ 시작 전 |
-| 3 | 여러 계층 앱 + Ingress | [01_multi-tier](01_multi-tier/README.md) | ⬜ 시작 전 |
-| 4 | 상태 있는 앱 (PostgreSQL) | [02_postgres](02_postgres/README.md) | ⬜ 시작 전 |
+| 0 | 사전 준비 | - | ✅ 완료 |
+| 1 | 상태 없는 앱 (podinfo) | [00_podinfo](00_podinfo/README.md) 01~05, 07~09 | ✅ 완료 |
+| 2 | 멀티 노드 실습 ⭐ | [00_podinfo/06-scheduling](00_podinfo/06-scheduling/guideline.md) | ✅ 완료 |
+| 3 | 여러 계층 앱 + Ingress | [01_multi-tier](01_multi-tier/README.md) | ✅ 완료 |
+| 4 | 상태 있는 앱 (PostgreSQL) | [02_postgres](02_postgres/README.md) | 👉 다음 차례 |
 | 5 | 운영 도구 (모니터링 + GitOps) | [03_observability](03_observability/README.md), [04_gitops](04_gitops/README.md) | ⬜ 시작 전 |
 
-상태 표시: ⬜ 시작 전 · 🟡 진행 중 · ✅ 완료
+상태 표시: ⬜ 시작 전 · 👉 다음 차례 · 🟡 진행 중 · ✅ 완료
 
 > 💡 아래 체크리스트의 `- [ ]`를 `- [x]`로 바꾸면 완료 표시가 된다. GitHub나 VS Code 미리보기(`Ctrl+Shift+V`)에서 체크박스로 보인다.
 
@@ -57,41 +57,49 @@
 - [x] 일부러 망가뜨리기: `ImagePullBackOff` 원인을 찾고 복구
 
 ### [02-probes](00_podinfo/02-probes/guideline.md): 헬스체크
-- [ ] readiness/liveness probe 설정 후 `/readyz` 실패시켜 보기
-- [ ] 고장 난 버전(`PODINFO_UNREADY`)에서 롤링 업데이트가 멈추는 것 확인
-- [ ] liveness 실패로 재시작이 반복되는 것 확인
-- [ ] startupProbe로 느리게 시작하는 앱 처리
+- [x] readiness/liveness probe 설정 후 `/readyz` 실패시켜 보기 → `0/1`, 트래픽 제외, 재시작 없음
+- [x] 고장 난 버전(`PODINFO_UNREADY`)에서 롤링 업데이트가 멈추는 것 확인
+- [x] liveness 실패(`PODINFO_UNHEALTHY`)로 재시작이 반복되는 것 확인
+- [x] 느린 시작 + liveness → 무한 재시작을 startupProbe로 해결
 
 ### [03-resources-hpa](00_podinfo/03-resources-hpa/guideline.md): 리소스 & 오토스케일링
-- [ ] requests/limits 설정, 메모리 초과(OOMKilled) 확인
-- [ ] CPU limit 초과 시 throttling 확인, QoS 클래스 확인
-- [ ] requests가 너무 크면 `Pending` 되는 것 확인
-- [ ] HPA 설정 후 부하를 줘서 오토스케일링 확인
+- [x] requests/limits 설정, 메모리 초과(`OOMKilled`, `Exit Code 137`) 확인
+- [x] CPU limit 초과 시 죽지 않고 throttling 되는 것 확인, QoS 클래스 확인
+- [x] requests가 너무 크면 `Pending`(`Insufficient cpu`) 되는 것 확인
+- [x] HPA 설정 후 부하를 줘서 오토스케일링, 약 5분 뒤 축소 확인
+- [x] (보너스) `behavior`로 축소 속도 바꾸기
 
 ### [04-config-secret](00_podinfo/04-config-secret/guideline.md): 설정 주입
-- [ ] ConfigMap, Secret으로 설정 주입 (환경 변수, 파일 마운트)
-- [ ] base64는 암호화가 아님을 확인
-- [ ] 설정 변경 후 `kubectl rollout restart`
+- [x] ConfigMap, Secret으로 설정 주입 (`envFrom`/`secretKeyRef` 환경 변수, 파일 마운트)
+- [x] base64는 암호화가 아님을 확인
+- [x] ConfigMap 수정 시 환경 변수는 그대로, 파일은 바뀌는 것 확인
+- [x] 설정 변경 후 `kubectl rollout restart` (`restartedAt` 어노테이션)
 
 ### [05-service-types](00_podinfo/05-service-types/guideline.md): 외부 노출
-- [ ] Service 타입 비교: ClusterIP, NodePort (`minikube service <name> -n lab`)
-- [ ] LoadBalancer + `minikube tunnel`
-- [ ] Headless Service DNS 확인
+- [x] Service 타입 비교: ClusterIP, NodePort (`minikube service <name> -n lab`)
+- [x] 파드가 없는 노드로도 NodePort 접속되는 것 확인, `KUBE-NODEPORTS` 규칙 보기
+- [x] (보너스) `externalTrafficPolicy: Local`과 비교
+- [x] LoadBalancer + `minikube tunnel`
+- [x] Headless Service DNS 확인
 
 ### [06-scheduling](00_podinfo/06-scheduling/guideline.md): 멀티 노드 스케줄링 ⭐
-- [ ] 2단계 체크리스트 참고
+- [x] 2단계 체크리스트 참고
 
 ### [07-ingress](00_podinfo/07-ingress/guideline.md): Ingress
-- [ ] Ingress로 podinfo를 도메인별로 외부 노출
-- [ ] (보너스) 경로 rewrite, 카나리, TLS
+- [x] Ingress로 podinfo(blue/green)를 도메인별로 외부 노출, 규칙에 없는 도메인은 404
+- [x] 컨트롤러의 nginx.conf에서 내 규칙 찾기
+- [x] (보너스) 경로 rewrite, 카나리 20%, TLS + HTTP → HTTPS 리다이렉트
 
 ### [08-kustomize](00_podinfo/08-kustomize/guideline.md): Kustomize
-- [ ] base/overlay로 dev, prod 환경 분리
-- [ ] configMapGenerator로 설정 변경 시 자동 재배포
+- [x] base/overlay로 dev, prod 환경 분리 (namespace, replicas, images, patch)
+- [x] configMapGenerator로 설정 변경 시 자동 재배포 (04와 비교)
+- [x] (보너스) JSON Patch
 
 ### [09-helm](00_podinfo/09-helm/guideline.md): Helm
-- [ ] 남이 만든 podinfo 차트 설치, upgrade, rollback
-- [ ] 내 차트(mypodinfo) 만들어서 YAML, Kustomize 방식과 비교
+- [x] 남이 만든 podinfo 차트 설치, upgrade, rollback (Release 기록은 Secret에 저장)
+- [x] 내 차트(mypodinfo) 만들어서 YAML, Kustomize 방식과 비교
+- [x] values-prod.yaml로 환경별 설정, 같은 차트로 blue/green 두 릴리스 설치
+- [x] (보너스) checksum 어노테이션으로 ConfigMap 변경 시 자동 재배포
 
 ---
 
@@ -102,17 +110,20 @@
 **실습 폴더**: [00_podinfo/06-scheduling](00_podinfo/06-scheduling/guideline.md)
 
 - [x] 파드가 어느 노드에 떴는지 확인: `kubectl get pods -o wide -n lab`
-- [ ] `podAntiAffinity`로 같은 앱 파드를 서로 다른 노드에 배치
-- [ ] `topologySpreadConstraints`로 노드마다 골고루 분산
-- [ ] `nodeSelector`, 노드 라벨로 특정 노드에만 배포
+- [x] `podAntiAffinity`로 같은 앱 파드를 서로 다른 노드에 배치
+  - required는 롤링 업데이트 교착, replicas 4면 `Pending` → `strategy`, preferred로 해결
+- [x] `topologySpreadConstraints`로 노드마다 골고루 분산 (2/2/2, 3/2/2)
+- [x] `nodeSelector`, 노드 라벨로 특정 노드에만 배포 (라벨을 떼도 기존 파드는 유지)
   - `kubectl label node minikube-m02 tier=backend`
-- [ ] Taint/Toleration 실습
+- [x] Taint/Toleration 실습 (toleration은 "허락"이지 "끌어당김"이 아님)
   - `kubectl taint node minikube-m03 dedicated=db:NoSchedule`
-- [ ] 노드 장애 흉내 내기: `kubectl drain minikube-m02 --ignore-daemonsets --delete-emptydir-data`
-- [ ] 다른 노드로 파드가 재스케줄되는 과정 관찰
-- [ ] 원복: `kubectl uncordon minikube-m02`
-- [ ] PodDisruptionBudget(PDB) 설정 후 drain 동작 차이 확인
-- [ ] (보너스) 노드 끄기 → NotReady → 약 5분 뒤 재배치 관찰
+  - NoExecute → 즉시 퇴거, DaemonSet은 남음
+- [x] 노드 장애 흉내 내기: `kubectl drain minikube-m02 --ignore-daemonsets --delete-emptydir-data`
+- [x] 다른 노드로 파드가 재스케줄되는 과정 관찰
+- [x] 원복: `kubectl uncordon minikube-m02` (파드가 자동으로 돌아오지 않음)
+- [x] PodDisruptionBudget(PDB) 설정 후 drain이 막히는 것 확인
+- [x] (보너스) topology spread + drain 함정
+- [x] (보너스) 노드 끄기 → NotReady → 약 5분 뒤 재배치 관찰
 
 ---
 
@@ -120,31 +131,35 @@
 
 **구성 예시**: Frontend → Backend API → Redis
 
-**학습 키워드**: Ingress · ConfigMap · Secret · 서비스 디스커버리(DNS)
+**학습 키워드**: Ingress · ConfigMap · Secret · 서비스 디스커버리(DNS) · NetworkPolicy
 
 **실습 폴더**: [01_multi-tier](01_multi-tier/README.md) (네임스페이스 `shop`, 단계가 누적됨)
 
 ### [01-redis](01_multi-tier/01-redis/guideline.md)
-- [ ] Redis 배포: Secret(비밀번호)을 실행 인자로, ConfigMap(redis.conf)을 파일로
-- [ ] Service DNS로 접속 (`redis.shop.svc.cluster.local`)
-- [ ] 파드를 지우면 데이터가 사라지는 것 확인
+- [x] Redis 배포: Secret(비밀번호)을 실행 인자로, ConfigMap(redis.conf)을 파일로
+- [x] tcpSocket readinessProbe
+- [x] Service DNS로 접속 (`redis.shop.svc.cluster.local`)
+- [x] 파드를 지우면 데이터가 사라지는 것 확인
 
 ### [02-backend](01_multi-tier/02-backend/guideline.md)
-- [ ] backend(podinfo)가 Redis를 캐시로 사용 (env 안에서 `$(VAR)` 참조)
-- [ ] 로그에 비밀번호가 찍히는 보안 문제 확인
-- [ ] Secret을 바꿔도 다른 앱은 자동 반영 안 되는 것 확인
+- [x] backend(podinfo)가 Redis를 캐시로 사용 (env 안에서 `$(VAR)` 참조, 순서 주의)
+- [x] `POST /cache`, `GET /cache`, backend 파드가 2개여도 같은 값이 나오는 이유 이해
+- [x] 로그에 비밀번호가 찍히는 보안 문제 확인
+- [x] Secret을 바꿔도 다른 앱은 자동 반영 안 되는 것 확인
 
 ### [03-frontend](01_multi-tier/03-frontend/guideline.md)
-- [ ] frontend → backend 호출 체인, debug 로그로 요청 추적
-- [ ] backend가 죽어도 frontend는 Ready인 것 확인
+- [x] frontend → backend 호출 체인, debug 로그로 요청 추적 (`--prefix`로 받은 파드 확인)
+- [x] backend가 죽어도 frontend는 Ready인 것 확인
 
 ### [04-ingress](01_multi-tier/04-ingress/guideline.md)
-- [ ] Ingress로 경로별 라우팅 (`/` → frontend, `/api` → backend)
-- [ ] `minikube ip`로 외부 접속, 브라우저 화면에 backend 메시지가 섞이는 이유 이해
+- [x] Ingress로 경로별 라우팅 (`/` → frontend, `/api` → backend), `/api`와 `/apix` 매칭 차이
+- [x] `minikube ip`로 외부 접속, 브라우저 화면에 backend 메시지가 섞이는 이유 이해
 
 ### [05-networkpolicy](01_multi-tier/05-networkpolicy/guideline.md)
-- [ ] Redis는 backend만 접근 가능하게
-- [ ] Default Deny 후 필요한 경로만 허용
+- [x] Redis는 backend만 접근 가능하게 (라벨만 붙이면 우회됨: NetworkPolicy는 라벨을 믿는다)
+- [x] Default Deny 후 필요한 경로만 허용 (probe는 막히지 않음, 정책 `port`는 파드 포트)
+- [x] `from` 들여쓰기에 따른 AND/OR 차이
+- [x] (참고) Egress + DNS 허용
 
 ---
 

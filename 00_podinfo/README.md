@@ -7,14 +7,14 @@
 | # | 폴더 | 주제 | 상태 |
 |---|---|---|---|
 | 01 | [01-basic-deploy](01-basic-deploy/guideline.md) | Deployment, Service, 스케일링, 롤링 업데이트, 롤백 | ✅ |
-| 02 | [02-probes](02-probes/guideline.md) | readiness, liveness, startup probe | ⬜ |
-| 03 | [03-resources-hpa](03-resources-hpa/guideline.md) | requests/limits, OOMKilled, QoS, HPA 오토스케일링 | ⬜ |
-| 04 | [04-config-secret](04-config-secret/guideline.md) | ConfigMap, Secret, `rollout restart` | ⬜ |
-| 05 | [05-service-types](05-service-types/guideline.md) | ClusterIP, NodePort, LoadBalancer, Headless, `minikube tunnel` | ⬜ |
-| 06 | [06-scheduling](06-scheduling/guideline.md) | affinity, topology spread, taint, drain, PDB, 노드 장애 (멀티 노드) ⭐ | ⬜ |
-| 07 | [07-ingress](07-ingress/guideline.md) | Ingress 도메인/경로 라우팅, 카나리, TLS | ⬜ |
-| 08 | [08-kustomize](08-kustomize/guideline.md) | 중복된 YAML을 base/overlay로 정리 | ⬜ |
-| 09 | [09-helm](09-helm/guideline.md) | 남의 차트 설치, 내 차트 만들기, Kustomize와 비교 | ⬜ |
+| 02 | [02-probes](02-probes/guideline.md) | readiness, liveness, startup probe | ✅ |
+| 03 | [03-resources-hpa](03-resources-hpa/guideline.md) | requests/limits, OOMKilled, QoS, HPA 오토스케일링 | ✅ |
+| 04 | [04-config-secret](04-config-secret/guideline.md) | ConfigMap, Secret, `rollout restart` | ✅ |
+| 05 | [05-service-types](05-service-types/guideline.md) | ClusterIP, NodePort, LoadBalancer, Headless, `minikube tunnel` | ✅ |
+| 06 | [06-scheduling](06-scheduling/guideline.md) | affinity, topology spread, taint, drain, PDB, 노드 장애 (멀티 노드) ⭐ | ✅ |
+| 07 | [07-ingress](07-ingress/guideline.md) | Ingress 도메인/경로 라우팅, 카나리, TLS | ✅ |
+| 08 | [08-kustomize](08-kustomize/guideline.md) | 중복된 YAML을 base/overlay로 정리 | ✅ |
+| 09 | [09-helm](09-helm/guideline.md) | 남의 차트 설치, 내 차트 만들기, Kustomize와 비교 | ✅ |
 
 ### 실습 전에 필요한 것
 | 실습 | 필요한 애드온/도구 |
