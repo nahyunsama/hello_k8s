@@ -254,13 +254,13 @@ kubectl get crd | grep cnpg    # ⚠️ CRD는 남는다
 ---
 
 ## ✅ 체크리스트
-- [ ] Helm으로 CNPG Operator 설치, 새 CRD 확인 (`kubectl explain`)
-- [ ] `kind: Cluster` 하나로 3인스턴스 PostgreSQL 생성
-- [ ] Operator가 만든 파드, PVC, Service(`-rw`/`-ro`/`-r`), Secret 확인
-- [ ] 노드 3개에 자동으로 분산된 것 확인
-- [ ] Primary에 쓰고 Replica에서 읽기, Replica 쓰기는 거부되는 것 확인
-- [ ] Primary 삭제 → 몇 초 안에 failover, `pg-rw` 엔드포인트 변경 확인
-- [ ] 02 StatefulSet 방식과 비교표 정리
+- [x] Helm으로 CNPG Operator 설치, 새 CRD 확인 (`kubectl explain`)
+- [x] `kind: Cluster` 하나로 3인스턴스 PostgreSQL 생성
+- [x] Operator가 만든 파드, PVC, Service(`-rw`/`-ro`/`-r`), Secret 확인
+- [x] 노드 3개에 자동으로 분산된 것 확인
+- [x] Primary에 쓰고 Replica에서 읽기, Replica 쓰기는 거부되는 것 확인
+- [x] Primary 삭제 → 몇 초 안에 failover, `pg-rw` 엔드포인트 변경 확인
+- [x] 02 StatefulSet 방식과 비교표 정리
 
 ## 🎉 02_postgres 완료!
 ➡️ 다음은 [03_observability](../../03_observability/README.md): 클러스터와 앱을 모니터링하기
