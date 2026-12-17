@@ -30,6 +30,7 @@
 | 02 | [02-first-app](02-first-app/guideline.md) | 이 저장소를 Application으로 등록, 수동 Sync | ⬜ |
 | 03 | [03-auto-sync](03-auto-sync/guideline.md) | git push → 자동 반영, drift 감지, self-heal, prune, git revert 롤백 | ⬜ |
 | 04 | [04-kustomize-helm](04-kustomize-helm/guideline.md) | 08-kustomize overlay, Helm 차트를 Argo CD로 배포, App of Apps | ⬜ |
+| 05 | [05-sealed-secrets](05-sealed-secrets/guideline.md) | Secret을 암호화해서 Git에 올리기 (Sealed Secrets), 다른 Secret 관리 방법 비교 | ⬜ |
 
 ## 필요한 것
 - Helm

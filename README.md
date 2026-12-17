@@ -211,6 +211,8 @@
 - [ ] [03-auto-sync](04_gitops/03-auto-sync/guideline.md): Git에 push하면 클러스터에 자동 반영되는지 확인
 - [ ] [03-auto-sync](04_gitops/03-auto-sync/guideline.md): 수동 변경(drift) 감지와 self-heal, prune, `git revert` 롤백
 - [ ] [04-kustomize-helm](04_gitops/04-kustomize-helm/guideline.md): Kustomize overlay, Helm 차트, App of Apps
+- [ ] [05-sealed-secrets](04_gitops/05-sealed-secrets/guideline.md): Sealed Secrets로 Secret을 암호화해서 Git에 올리기, 개인키 백업
+- [ ] [05-sealed-secrets](04_gitops/05-sealed-secrets/guideline.md#-참고-secret을-관리하는-다른-방법들): 다른 방법 비교 (SOPS, External Secrets + Vault, etcd 암호화, 베어메탈 선택 기준)
 
 ---
 

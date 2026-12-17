@@ -204,7 +204,7 @@ kubectl get secret podinfo-secret -n lab -o jsonpath='{.data.DB_PASSWORD}' | bas
 - RBAC으로 **Secret 읽기 권한만 따로** 막을 수 있다. ConfigMap은 보여줘도 Secret은 못 보게 할 수 있다.
 - 노드에서 파일로 마운트할 때 **메모리(tmpfs)에만** 올리고 디스크에는 쓰지 않는다.
 - etcd 암호화 같은 추가 보호 장치를 걸 수 있다.
-- 실무에서는 Secret YAML을 **Git에 평문으로 올리지 않는다.** 대신 Sealed Secrets, SOPS, External Secrets Operator(Vault나 AWS Secrets Manager 연동) 같은 도구를 쓴다.
+- 실무에서는 Secret YAML을 **Git에 평문으로 올리지 않는다.** 대신 Sealed Secrets, SOPS, External Secrets Operator(Vault나 AWS Secrets Manager 연동) 같은 도구를 쓴다. → [04_gitops/05-sealed-secrets](../../04_gitops/05-sealed-secrets/guideline.md)에서 실습하고 다른 방법들도 비교한다.
 
 > 이 실습의 `secret.yaml`은 가짜 값이라 Git에 올려도 괜찮다. 진짜 비밀번호는 절대 커밋하지 말자.
 

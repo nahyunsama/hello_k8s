@@ -271,15 +271,15 @@ kubectl get pv
 ---
 
 ## ✅ 체크리스트
-- [ ] Headless Service + StatefulSet + volumeClaimTemplates
-- [ ] 파드 이름 `postgres-0`, PVC 이름 `data-postgres-0` 규칙 확인
-- [ ] exec probe(`pg_isready`)
-- [ ] 데이터 넣고 파드 삭제 → 같은 이름, 같은 PVC로 데이터 유지
-- [ ] `postgres-0.postgres`로 특정 파드 접속
-- [ ] replica 2 → `postgres-1`은 빈 DB (복제 안 됨!)
-- [ ] 축소해도 PVC는 남는 것 확인
-- [ ] (보너스) drain하면 DB가 Pending으로 멈추는 것 확인
-- [ ] 정리: StatefulSet을 지워도 PVC가 남는 것 확인
+- [x] Headless Service + StatefulSet + volumeClaimTemplates
+- [x] 파드 이름 `postgres-0`, PVC 이름 `data-postgres-0` 규칙 확인
+- [x] exec probe(`pg_isready`)
+- [x] 데이터 넣고 파드 삭제 → 같은 이름, 같은 PVC로 데이터 유지
+- [x] `postgres-0.postgres`로 특정 파드 접속
+- [x] replica 2 → `postgres-1`은 빈 DB (복제 안 됨!)
+- [x] 축소해도 PVC는 남는 것 확인
+- [x] (보너스) drain하면 DB가 Pending으로 멈추는 것 확인
+- [x] 정리: StatefulSet을 지워도 PVC가 남는 것 확인
 
 ## 다음 단계
 ➡️ [03-cloudnativepg](../03-cloudnativepg/guideline.md): Operator로 복제와 자동 failover

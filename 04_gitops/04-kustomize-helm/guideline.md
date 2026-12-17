@@ -278,6 +278,5 @@ kubectl get ns | grep lab-
 - [ ] push만으로 새 앱(prod) 추가
 - [ ] Helm values 변경도 Git으로
 
-## 🎉 04_gitops 완료!
-루트 README의 전체 로드맵을 다 끝냈다면 축하합니다! 🎉
-다음 도전 과제로는 Google **Online Boutique**(마이크로서비스 약 10개)를 Argo CD로 배포하고, 03_observability로 모니터링해 보는 것을 추천한다.
+## ➡️ 다음
+모든 상태를 Git으로 관리하게 됐다. 그런데 **Secret**은 어떻게 Git에 넣을까? → [05-sealed-secrets](../05-sealed-secrets/guideline.md)
