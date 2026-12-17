@@ -15,8 +15,8 @@
 | 1 | 상태 없는 앱 (podinfo) | [00_podinfo](00_podinfo/README.md) 01~05, 07~09 | ✅ 완료 |
 | 2 | 멀티 노드 실습 ⭐ | [00_podinfo/06-scheduling](00_podinfo/06-scheduling/guideline.md) | ✅ 완료 |
 | 3 | 여러 계층 앱 + Ingress | [01_multi-tier](01_multi-tier/README.md) | ✅ 완료 |
-| 4 | 상태 있는 앱 (PostgreSQL) | [02_postgres](02_postgres/README.md) | 👉 다음 차례 |
-| 5 | 운영 도구 (모니터링 + GitOps) | [03_observability](03_observability/README.md), [04_gitops](04_gitops/README.md) | ⬜ 시작 전 |
+| 4 | 상태 있는 앱 (PostgreSQL) | [02_postgres](02_postgres/README.md) | ✅ 완료 |
+| 5 | 운영 도구 (모니터링 + GitOps) | [03_observability](03_observability/README.md), [04_gitops](04_gitops/README.md) | 👉 다음 차례 |
 
 상태 표시: ⬜ 시작 전 · 👉 다음 차례 · 🟡 진행 중 · ✅ 완료
 
@@ -170,21 +170,21 @@
 **실습 폴더**: [02_postgres](02_postgres/README.md) (네임스페이스 `db`)
 
 ### [01-storage](02_postgres/01-storage/guideline.md)
-- [ ] StorageClass 확인: `kubectl get sc` (`csi-hostpath-sc` 사용)
-- [ ] PVC → PV 자동 생성, 파드를 지워도 데이터 유지
-- [ ] PV가 노드에 묶여서 다른 노드로 못 가는 것 확인
-- [ ] WaitForFirstConsumer StorageClass 만들기
+- [x] StorageClass 확인: `kubectl get sc` (`csi-hostpath-sc` 사용)
+- [x] PVC → PV 자동 생성, 파드를 지워도 데이터 유지
+- [x] PV가 노드에 묶여서 다른 노드로 못 가는 것 확인
+- [x] WaitForFirstConsumer StorageClass 만들기
 
 ### [02-statefulset](02_postgres/02-statefulset/guideline.md)
-- [ ] StatefulSet으로 PostgreSQL 직접 배포 (volumeClaimTemplates)
-- [ ] 파드를 삭제해도 데이터가 남는지 확인
-- [ ] Headless Service로 파드별 고정 DNS 확인 (`postgres-0.postgres`)
-- [ ] replica를 늘려도 복제는 안 되는 것 확인
+- [x] StatefulSet으로 PostgreSQL 직접 배포 (volumeClaimTemplates)
+- [x] 파드를 삭제해도 데이터가 남는지 확인
+- [x] Headless Service로 파드별 고정 DNS 확인 (`postgres-0.postgres`)
+- [x] replica를 늘려도 복제는 안 되는 것 확인
 
 ### [03-cloudnativepg](02_postgres/03-cloudnativepg/guideline.md)
-- [ ] **CloudNativePG** 오퍼레이터로 PostgreSQL 클러스터(Primary 1, Replica 2) 구성
-- [ ] Primary에 쓰고 Replica에서 읽기
-- [ ] Primary 파드 삭제 후 자동 failover 관찰
+- [x] **CloudNativePG** 오퍼레이터로 PostgreSQL 클러스터(Primary 1, Replica 2) 구성
+- [x] Primary에 쓰고 Replica에서 읽기
+- [x] Primary 파드 삭제 후 자동 failover 관찰
 
 > ⚠️ Bitnami 차트는 2025년부터 무료 이미지 정책이 바뀌었다. 학습용으로는 CloudNativePG를 추천.
 

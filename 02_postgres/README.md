@@ -18,9 +18,9 @@
 
 | # | 폴더 | 주제 | 상태 |
 |---|---|---|---|
-| 01 | [01-storage](01-storage/guideline.md) | PV/PVC/StorageClass, 볼륨이 **노드에 묶이는** 문제, WaitForFirstConsumer | ⬜ |
-| 02 | [02-statefulset](02-statefulset/guideline.md) | PostgreSQL StatefulSet, 고정 이름과 DNS, 데이터 유지, "복제는 안 된다" | ⬜ |
-| 03 | [03-cloudnativepg](03-cloudnativepg/guideline.md) | Operator로 Primary 1 + Replica 2 클러스터, 자동 failover | ⬜ |
+| 01 | [01-storage](01-storage/guideline.md) | PV/PVC/StorageClass, 볼륨이 **노드에 묶이는** 문제, WaitForFirstConsumer | ✅ |
+| 02 | [02-statefulset](02-statefulset/guideline.md) | PostgreSQL StatefulSet, 고정 이름과 DNS, 데이터 유지, "복제는 안 된다" | ✅ |
+| 03 | [03-cloudnativepg](03-cloudnativepg/guideline.md) | Operator로 Primary 1 + Replica 2 클러스터, 자동 failover | ✅ |
 
 ## 필요한 것
 ```bash
