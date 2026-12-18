@@ -182,13 +182,13 @@ kubectl get crd -o name | grep monitoring.coreos.com | xargs -r kubectl delete
 ---
 
 ## ✅ 체크리스트
-- [ ] kube-prometheus-stack 설치, 구성 요소별 역할 이해
-- [ ] node-exporter=DaemonSet, Prometheus=StatefulSet인 이유 이해
-- [ ] Prometheus Targets에서 수집 대상 확인
-- [ ] PromQL 4개 실행 (`up`, `kube_pod_info`, 노드 CPU, 네임스페이스별 파드 수)
-- [ ] Grafana 로그인, 기본 대시보드 4개 둘러보기
-- [ ] 대시보드가 ConfigMap으로 관리되는 것 확인
-- [ ] Alertmanager에서 `Watchdog` 알림 확인
+- [x] kube-prometheus-stack 설치, 구성 요소별 역할 이해
+- [x] node-exporter=DaemonSet, Prometheus=StatefulSet인 이유 이해
+- [x] Prometheus Targets에서 수집 대상 확인
+- [x] PromQL 4개 실행 (`up`, `kube_pod_info`, 노드 CPU, 네임스페이스별 파드 수)
+- [x] Grafana 로그인, 기본 대시보드 4개 둘러보기
+- [x] 대시보드가 ConfigMap으로 관리되는 것 확인
+- [x] Alertmanager에서 `Watchdog` 알림 확인
 
 ## 다음 단계
 ➡️ [02-servicemonitor](../02-servicemonitor/guideline.md): 내 앱(podinfo)의 메트릭 수집하기
