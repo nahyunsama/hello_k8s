@@ -47,7 +47,7 @@ podinfo는 일부러 에러와 지연을 만드는 API도 있다.
 ```
 ```bash
 cd ~/program/hello_k8s/03_observability/02-servicemonitor
-kubectl apply -f ..\..\00_podinfo\namespace.yaml
+kubectl apply -f ../../00_podinfo\namespace.yaml
 cp ../../00_podinfo/02-probes/deployment.yaml .
 cp ../../00_podinfo/02-probes/service.yaml .
 ```
