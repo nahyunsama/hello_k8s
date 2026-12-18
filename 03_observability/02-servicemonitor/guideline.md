@@ -284,13 +284,13 @@ podinfo와 ServiceMonitor는 **03에서 계속 쓴다.**
 ---
 
 ## ✅ 체크리스트
-- [ ] podinfo 배포, Service에 라벨 추가, `/metrics` 직접 보기
-- [ ] ServiceMonitor 작성 → Targets에 안 나타나는 것 확인
-- [ ] `serviceMonitorSelector` 확인 → `release: monitoring` 라벨로 해결
-- [ ] PromQL: `up`, Counter 그대로, `rate()`, `sum by`
-- [ ] 에러율, p95 응답 시간 쿼리
-- [ ] Grafana에 podinfo 대시보드(패널 3개) 만들기
-- [ ] 파드를 늘리면 수집 대상도 자동으로 늘어나는 것 확인
+- [x] podinfo 배포, Service에 라벨 추가, `/metrics` 직접 보기
+- [x] ServiceMonitor 작성 → Targets에 안 나타나는 것 확인
+- [x] `serviceMonitorSelector` 확인 → `release: monitoring` 라벨로 해결
+- [x] PromQL: `up`, Counter 그대로, `rate()`, `sum by`
+- [x] 에러율, p95 응답 시간 쿼리
+- [x] Grafana에 podinfo 대시보드(패널 3개) 만들기
+- [x] 파드를 늘리면 수집 대상도 자동으로 늘어나는 것 확인
 
 ## 다음 단계
 ➡️ [03-alerts](../03-alerts/guideline.md): 에러율이 높아지면 알림 받기
